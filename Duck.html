@@ -266,6 +266,9 @@ header{display:block}
 .dbg{position:absolute;z-index:20;left:10px;right:64px;bottom:calc(var(--safeB) + 90px);margin:0;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}
 .dbg[hidden]{display:none}
 
+body.nohatch #discWrap{opacity:.55;filter:saturate(.6)}
+body.nohatch #hatchBtn{background:rgba(255,255,255,.95);box-shadow:0 0 0 2px #1d1c22 inset}
+
 </style>
 </head>
 <body>
@@ -282,6 +285,7 @@ header{display:block}
     <h1 id="appTitle">Duuuuuuck!</h1>
     <div class="hbtns">
       <button class="ibtn" id="upBtn" aria-label="Bring every duck on stage">📣</button>
+      <button class="ibtn" id="hatchBtn" aria-label="Pause hatching">🥚</button>
       <button class="ibtn" id="allBtn" aria-label="Send every duck off stage">🤫</button>
       <button class="ibtn" id="playBtn" aria-label="Music style">🤘</button>
       <button class="ibtn" id="lvlBtn" hidden aria-label="Tremor sensitivity: Low">〰·</button>
@@ -291,7 +295,7 @@ header{display:block}
     </div>
   </header>
   <pre class="dbg" id="dbg" hidden></pre>
-  <div class="genres" id="genres" hidden><div class="ggrid" id="gGrid"></div><input type="range" id="bandVol" min="0" max="100" value="31" aria-label="Music volume"></div>
+  <div class="genres" id="genres" hidden><div class="ggrid" id="gGrid"></div><input type="range" id="bandVol" min="0" max="100" value="22" aria-label="Music volume"></div>
   <div class="quest" id="quest"><span class="tick"></span><span id="questText">Hatch your first duck</span></div>
 
   <div class="sunInfo" id="view">
@@ -1519,25 +1523,33 @@ let hintTimer = 0;
 function hint(msg, ms = 6000) { return; const h = $('hint'); h.textContent = msg; h.hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => h.hidden = true, ms); }
 
 /* ---- 手機感測器 ---- */
-let motionSeen = 0, neutral = null, oriRaw = {b: 0, g: 0, a: null}, lastMotionT = 0;
-const L_MID = 0.5, L_DEG = 80;      // 順時針 80° 到全白，逆時針 80° 到全黑
+let Rcur = null, R0 = null, twS = 0; const pose = {x: 0, y: 0, tw: 0};
+let motionSeen = 0, neutral = null, oriRaw = {b: 0, g: 0, a: null}, lastMotionT = 0, steer = 0, HATCH_ON = true;
+const L_MID = 0.5, L_DEG = 70;      // 順時針 80° 到全白，逆時針 80° 到全黑
 const rr = [];
-const RANGE = 24;          // 傾斜幾度到達色環邊緣
-const AMP = 7;             // 顫抖在畫面上放大的倍數
+const RANGE = 40;          // 傾斜幾度到達色環邊緣
+const AMP = 3;             // 顫抖在畫面上放大的倍數
 window.addEventListener('deviceorientation', e => {
   if (e.beta == null || e.gamma == null) return;
-  oriRaw = {b: e.beta, g: e.gamma, a: e.alpha}; if (!neutral) neutral = {b: e.beta, g: e.gamma, a: e.alpha}; motionSeen++;
-  if (source === 'motion' && e.alpha != null && neutral.a != null) {
-    const dA = ((e.alpha - neutral.a + 540) % 360) - 180;      // 逆時針為正
-    setL(L_MID - dA / L_DEG * 0.5);
-  }
+  oriRaw = {b: e.beta, g: e.gamma, a: e.alpha}; motionSeen++;
+  // 用旋轉矩陣算「相對於中立姿勢」的傾斜＋轉動：平放、斜拿、直立都一樣準（不會有歐拉角在直立時亂跳的問題）
+  Rcur = rotM(e.alpha || 0, e.beta, e.gamma); if (!neutral) { neutral = {b: e.beta, g: e.gamma, a: e.alpha}; R0 = Rcur; }
+  const Q = relM(R0, Rcur), D = 180 / Math.PI;
+  pose.x = -Math.asin(clamp(Q[2][0], -1, 1)) * D; pose.y = Math.asin(clamp(Q[2][1], -1, 1)) * D;
+  pose.tw = 2 * Math.atan2(Q[1][0] - Q[0][1], 1 + Q[0][0] + Q[1][1] + Q[2][2]) * D;     // 繞螢幕中心的轉動，逆時針為正
+  if (source === 'motion' && e.alpha != null) { twS += (pose.tw - twS) * 0.25; const tw = Math.abs(twS) < 3 ? 0 : twS - Math.sign(twS) * 3; setL(clamp(L_MID - tw / L_DEG * 0.5, 0.04, 0.96)); }
 });
+function rotM(a, b, g) {   // W3C：R = Rz(α)·Rx(β)·Ry(γ)
+  const d = Math.PI / 180, cA = Math.cos(a * d), sA = Math.sin(a * d), cB = Math.cos(b * d), sB = Math.sin(b * d), cG = Math.cos(g * d), sG = Math.sin(g * d);
+  return [[cA * cG - sA * sB * sG, -cB * sA, cG * sA * sB + cA * sG], [cG * sA + cA * sB * sG, cA * cB, sA * sG - cA * cG * sB], [-cB * sG, sB, cB * cG]];
+}
+function relM(A, B) { const Q = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Q[i][j] = A[0][i] * B[0][j] + A[1][i] * B[1][j] + A[2][i] * B[2][j]; return Q; }
 window.addEventListener('devicemotion', e => {
   const r = e.rotationRate; if (!r || r.alpha == null || r.beta == null) return; motionSeen++;
   const t = performance.now() / 1000, dt = lastMotionT ? clamp(t - lastMotionT, 0.002, 0.1) : 1 / 60; lastMotionT = t;
   rr.push({t, a: r.alpha, b: r.beta, g: r.gamma}); while (rr.length && rr[0].t < t - 1.6) rr.shift();
   if (source !== 'motion') return;
-  if (oriRaw.a == null && Math.abs(r.alpha) > 2) setL(L - r.alpha * dt / 160);     // 沒有方位角時的備案：逆時針變深
+  if (oriRaw.a == null && Math.abs(r.alpha) > 1.5) { steer = clamp(steer - r.alpha * dt, -L_DEG, L_DEG); setL(L_MID + steer / L_DEG * 0.5); }    // 沒有方位角時的備案：陀螺儀，順時針變淺
 });
 // 顫抖分析：去掉平均值後的強度（RMS）＋用過零點估計主頻率
 function zeroHz(vals, span) {
@@ -1589,12 +1601,12 @@ function analysePointer(t) {
   return speed;
 }
 $('photoBtn').onclick = () => {
-  if (source === 'motion') { neutral = {b: oriRaw.b, g: oriRaw.g, a: oriRaw.a}; setL(L_MID); }
+  if (source === 'motion') { neutral = {b: oriRaw.b, g: oriRaw.g, a: oriRaw.a}; if (Rcur) R0 = Rcur; pose.x = pose.y = pose.tw = 0; twS = 0; steer = 0; setL(L_MID); }
   else { leanT.x = leanT.y = 0; }
 };
 
 /* ---- 樂團音量：吉他、貝斯、鼓走自己的音軌，預設小聲 ---- */
-let bandBus = null, bandLevel = 0.28, bandMode = 0;
+let bandBus = null, bandLevel = 0.2, bandMode = 0;
 const BAND_MODES = [['🎸 Soft', 0.28], ['🤘 Loud', 0.75], ['🔇 Off', 0]];
 const _initMetal2 = initMetal;
 initMetal = function () { _initMetal2(); };
@@ -1686,8 +1698,8 @@ function hatchEgg(e, c) {
   cc.title = `${MUT[mut].name} ${c.title}`; cc.story = c.story + ' ' + MUT[mut].text;
   if (mut === 'earthquake') cc.rasp = Math.min(0.95, cc.rasp + 0.25);
   const [x, y] = eggScreen(e);
-  unhush(true);
-  if (typeof gtrIn !== 'undefined' && gtrIn) { const t = ctx.currentTime + 0.01; gtr(40, t, 1.5, false, 1.25); bassNote(40, t, 1.3); mKick(t, 1.2); cymbal(t, 'crash', 1.2); }
+  unhush(LOUD.includes(GENRE));
+  if (LOUD.includes(GENRE) && typeof gtrIn !== 'undefined' && gtrIn) { const t = ctx.currentTime + 0.01; gtr(40, t, 1.5, false, 1.25); bassNote(40, t, 1.3); mKick(t, 1.2); cymbal(t, 'crash', 1.2); }
   hatchFrom(cc, x, y, {x: e.x, y: e.y});
 }
 
@@ -1696,8 +1708,8 @@ function updateInput(now) {
   const t = now / 1000, dt = lastFrameT ? clamp(t - lastFrameT, 0, 0.12) : 0; lastFrameT = t;
   const px = lean.x, py = lean.y;
   if (source === 'motion' && neutral) {
-    let x = (oriRaw.g - neutral.g) / RANGE, y = (oriRaw.b - neutral.b) / RANGE; const m = Math.hypot(x, y);
-    if (m > 1) { x /= m; y /= m; }
+    let x = pose.x / RANGE, y = pose.y / RANGE; const m = Math.hypot(x, y);
+    if (m > 0) { const m2 = Math.pow(Math.min(1, m), 1.35); x *= m2 / m; y *= m2 / m; }      // 中間細、外圈快：比較好微調
     leanT.x = x; leanT.y = y;
     const a = analyseMotion(t), last = rr[rr.length - 1];
     if (last) { jitA.x = (jitA.x + (last.g - a.mg) * dt) * 0.9; jitA.y = (jitA.y + (last.b - a.mb) * dt) * 0.9; }
@@ -1709,7 +1721,7 @@ function updateInput(now) {
     jit.y = k * (Math.sin(t * 2 * Math.PI * 10.1 + 2) + 0.6 * Math.sin(t * 2 * Math.PI * 8.4) + 0.5 * (Math.random() - 0.5));
     inst = sp / (110 * LEVELS[levelIdx][1]);
   }
-  const ease = source === 'motion' ? 0.12 : 0.4;
+  const ease = source === 'motion' ? 0.07 : 0.4;
   lean.x += (leanT.x - lean.x) * ease; lean.y += (leanT.y - lean.y) * ease;
   leanSpeed = dt ? Math.hypot(lean.x - px, lean.y - py) / dt : 0;
   instS += (inst - instS) * 0.18;
@@ -1721,7 +1733,7 @@ function updateInput(now) {
   const active = source === 'motion' || (source === 'pointer' && pressing);
   stillFor = leanSpeed < 0.3 ? stillFor + dt : 0;
   if (lockAt && (Math.hypot(lockAt.x - lean.x, lockAt.y - lean.y) > 0.12 || Math.abs(lockAt.L - L) > 0.06 || (source === 'pointer' && !pressing))) lockAt = null;
-  if (busy || t < eggCool) egg = null;
+  if (busy || t < eggCool || !HATCH_ON) egg = null;
   else if (active) {
     // 大動作＝重新選色：蛋滾掉。小幅移動：蛋跟著你走，顏色也跟著變；孵出來的就是破殼那一刻蛋底下的顏色
     if (egg && (leanSpeed > 0.9 || Math.abs(egg.L - L) > 0.15)) { if (egg.prog > 0.3) tipOver(egg); egg = null; }
@@ -1781,10 +1793,10 @@ function drawDisc(t) {
   }
   // 點＋殘影：放大後的顫抖
   trail.push([lean.x + jit.x, lean.y + jit.y]); if (trail.length > 34) trail.shift();
-  dctx.beginPath(); trail.forEach(([x, y], i) => { const X = cx + clamp(x, -1.05, 1.05) * R, Y = cy + clamp(y, -1.05, 1.05) * R; i ? dctx.lineTo(X, Y) : dctx.moveTo(X, Y); });
+  dctx.beginPath(); trail.forEach(([x, y], i) => { const m = Math.max(1, Math.hypot(x, y)), X = cx + x / m * R, Y = cy + y / m * R; i ? dctx.lineTo(X, Y) : dctx.moveTo(X, Y); });
   dctx.lineWidth = 1.4; dctx.lineCap = 'round'; dctx.lineJoin = 'round'; dctx.strokeStyle = 'rgba(29,28,34,.45)'; dctx.stroke();
-  const [dx, dy] = trail[trail.length - 1];
-  dctx.beginPath(); dctx.arc(cx + clamp(dx, -1.05, 1.05) * R, cy + clamp(dy, -1.05, 1.05) * R, 6 * clamp(DS / 300, 0.7, 1), 0, Math.PI * 2);
+  let [dx, dy] = trail[trail.length - 1]; { const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } }
+  dctx.beginPath(); dctx.arc(cx + dx * R, cy + dy * R, 6 * clamp(DS / 300, 0.7, 1), 0, Math.PI * 2);
   dctx.fillStyle = '#1d1c22'; dctx.fill(); dctx.lineWidth = 2.5; dctx.strokeStyle = '#fff'; dctx.stroke();
 }
 
@@ -1804,6 +1816,13 @@ async function askMotion() {
   } catch (e) { return false; }
 }
 function startPointer(msg) { source = 'pointer'; $('photoBtn').setAttribute('aria-label', 'Move the dot back to the center'); hint(msg, 7000); }
+
+/* ---- 暫停孵化：點還是會動、顏色照看，但不會生蛋，可以專心聽鴨子 ---- */
+$('hatchBtn').onclick = () => {
+  HATCH_ON = !HATCH_ON; egg = null; document.body.classList.toggle('nohatch', !HATCH_ON);
+  $('hatchBtn').textContent = HATCH_ON ? '🥚' : '⏸️'; $('hatchBtn').setAttribute('aria-label', HATCH_ON ? 'Pause hatching' : 'Resume hatching');
+  try { if (!HATCH_ON) unhush(false); } catch (e) {}
+};
 
 /* ======================= 用手指轉視角：左右拖＝繞著鴨群轉、上下拖＝俯視到仰視、兩指縮放 ======================= */
 const PIVOT = [0, 0.3, -0.4];
@@ -1920,7 +1939,7 @@ function wah(midis, t, dur, open = true, vol = 0.07) {
 function chordOf(genre, bar, oct = 52) { const p = PROG[genre][((bar % 4) + 4) % 4]; return {root: 40 + p[0], notes: p[1].map(n => oct + p[0] + n)}; }
 
 // ---- 每一個八分音符要做的事 ----
-function bandStep(t, i, slot, d, c, n, wild, H, k) {
+let bandStep = function (t, i, slot, d, c, n, wild, H, k) {
   const bar = Math.floor(k / STEPS), G = GENRE;
   if (G === 'strings') {
     const ch = chordOf('strings', bar);
@@ -1986,7 +2005,93 @@ $('gGrid').onclick = e => { const b = e.target.closest('.gbtn'); if (!b) return;
 $('bandVol').oninput = e => setBand(e.target.value / 100 * 0.9);
 $('playBtn').onclick = e => { e.stopPropagation(); $('genres').hidden = !$('genres').hidden; };
 document.addEventListener('pointerdown', e => { if (!$('genres').hidden && !e.target.closest('#genres') && e.target.id !== 'playBtn') $('genres').hidden = true; });
-setGenre('metal');
+
+
+/* ======================= 更多溫和的曲風＋可愛的孵化音效 ======================= */
+GENRES.push({id: 'lofi', icon: '☕', label: 'Lo-fi'}, {id: 'bossa', icon: '🌴', label: 'Bossa'}, {id: 'musicbox', icon: '🎠', label: 'Music box'},
+  {id: 'reggae', icon: '🦜', label: 'Reggae'}, {id: 'chip', icon: '👾', label: '8-bit'});
+const LOUD = ['metal', 'rock', 'punk'];
+const GENTLE = ['strings', 'chinese', 'jelectro', 'funk', 'lofi', 'bossa', 'musicbox', 'reggae', 'chip'];
+const MAJ7 = [0, 4, 7, 11], MIN7 = [0, 3, 7, 10], DOM7 = [0, 4, 7, 10];
+Object.assign(PROG, {
+  lofi: [[-4, MAJ7], [7, MIN7], [0, MIN7], [5, MIN7]],           // Cmaj7 Bm7 Em7 Am7
+  bossa: [[5, MIN7], [-2, DOM7], [3, MAJ7], [-4, MAJ7]],          // Am7 D7 Gmaj7 Cmaj7
+  musicbox: [[-4, MAJ], [3, MAJ], [5, MIN], [1, MAJ]],            // C G Am F
+  reggae: [[5, MIN], [-2, MAJ], [5, MIN], [-2, MAJ]],             // Am D
+  chip: [[-4, MAJ], [-2, MAJ], [7, MIN], [0, MIN]]
+});
+function epiano(midis, t, dur, vol = 0.05) {          // 電鋼琴：正弦＋一點泛音，慢慢的顫音
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(vol * 0.3, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.3);
+  const trem = ctx.createGain(); trem.gain.value = 1; const lfo = osc('sine', 4.5, t, t + dur + 0.4), lg = ctx.createGain(); lg.gain.value = 0.25; lfo.connect(lg); lg.connect(trem.gain);
+  g.connect(trem); trem.connect(BO()); sendRev(trem, 0.35);
+  midis.forEach(m => { const o = osc('sine', mtof(m), t, t + dur + 0.4); o.connect(g); const o2 = osc('triangle', mtof(m) * 2, t, t + 0.25), g2 = ctx.createGain(); g2.gain.value = 0.15; o2.connect(g2); g2.connect(g); });
+}
+function mbox(midi, t, vol = 0.08) {                  // 音樂盒：很高的叮，帶一點不和諧泛音
+  const f = mtof(midi), g = envG(t, 0.002, vol, 0, 0.9); g.connect(BO()); sendRev(g, 0.5);
+  osc('sine', f, t, t + 1).connect(g); const o2 = osc('sine', f * 2.76, t, t + 0.3), g2 = ctx.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(g);
+}
+function shaker(t, v = 1) { noiseBurst(t, BO(), 'highpass', 6000, 0.7, 0.035 * v, 0.03); }
+function vinyl(t) { if (Math.random() < 0.5) noiseBurst(t + Math.random() * STEP, BO(), 'highpass', 3000, 0.5, 0.012 + Math.random() * 0.02, 0.004); }
+function chipNote(midi, t, dur, duty = 'square', vol = 0.04) { const o = osc(duty, mtof(midi), t, t + dur + 0.02), g = envG(t, 0.002, vol, dur * 0.7, dur * 0.3); o.connect(g); g.connect(BO()); }
+function chipNoise(t, dur, f = 4000, v = 0.1) { noiseBurst(t, BO(), 'bandpass', f, 0.6, v, dur); }
+const _bandStep1 = bandStep;
+bandStep = function (t, i, slot, d, c, n, wild, H, k) {
+  const G = GENRE, bar = Math.floor(k / STEPS); if (!PROG[G] || ['strings', 'chinese', 'jelectro', 'rock', 'punk', 'funk'].includes(G)) return _bandStep1(t, i, slot, d, c, n, wild, H, k);
+  const ch = chordOf(G, bar), sw = H * 0.18;           // sw：搖擺感
+  if (G === 'lofi') {
+    if (i === 0 || (i === 5)) kick4(t, 0.55); if (i === 3) kick4(t + H, 0.4); if (i === 2 || i === 6) mSnare(t, 0.35);
+    gHat(t, false, 0.45); gHat(t + H + sw, false, 0.3); vinyl(t);
+    if (i === 0) epiano(ch.notes.map(m => m + 12), t, STEP * 7, 0.045); if (i === 4) epiano(ch.notes.slice(1).map(m => m + 12), t + sw, STEP * 3, 0.03);
+    if (i === 0 || i === 3 || i === 6) synBass(ch.root - 12 + (i === 3 ? 7 : 0), t, STEP * 1.5, 'sine', 0.2, 500);
+    if (c) epiano([quantPenta(c.midi) + 12], t, STEP * 1.5, 0.03);
+  } else if (G === 'bossa') {
+    shaker(t, 1); shaker(t + H, 0.6);
+    const clave = [[0, 0], [0, 3], [0, 6], [1, 2], [1, 4]]; if (clave.some(([b, s]) => b === bar % 2 && s === i)) woodblock(t, true, 0.6);
+    const comp = [0, 2, 3, 5, 6]; if (comp.includes(i)) ch.notes.forEach((m, q) => pluck(m + 12, t + (i % 2 ? H : 0) + q * 0.012, 0.045, 0.3, 1600));
+    if (i === 0 || i === 4) synBass(ch.root - 12, t, STEP * 1.4, 'sine', 0.2, 500); if (i === 3 || i === 7) synBass(ch.root - 12 + 7, t, STEP * 0.9, 'sine', 0.15, 500);
+    if (c) lead(quantPenta(c.midi) + 12, t, STEP * 1.2, 'violin', 0.035);
+  } else if (G === 'musicbox') {
+    mbox(ch.notes[i % 3] + 24, t, 0.07); if (i % 2 === 0) mbox(ch.notes[(i / 2) % 3] + 31, t + H, 0.04);
+    if (i === 0) pad(ch.notes.map(m => m + 12), t, STEP * 8, 1200, 0.02, 0.6);
+    if (i % 4 === 0) woodblock(t, true, 0.25);
+    if (c) mbox(quantPenta(c.midi) + 24, t, 0.06);
+  } else if (G === 'reggae') {
+    if (i === 4) { kick4(t, 0.8); woodblock(t, false, 0.6); }                    // one drop
+    gHat(t + (i % 2 ? sw : 0), false, 0.5);
+    if (i % 2 === 1) { const bp = ctx.createBiquadFilter(); wah(ch.notes.map(m => m + 12), t, H * 0.6, false, 0.07); }   // 反拍的刷弦
+    const bl = [[0, 0], [1, 0], [3, 7], [5, 12], [6, 10]].find(b => b[0] === i); if (bl) synBass(ch.root - 12 + bl[1], t, STEP * 0.9, 'sine', 0.24, 450);
+    if (i === 0) pad(ch.notes, t, STEP * 8, 900, 0.02, 0.3);
+    if (c) lead(quantPenta(c.midi) + 12, t, STEP * 1.2, 'square', 0.03);
+  } else if (G === 'chip') {
+    [0, 1].forEach(h => chipNote(ch.notes[(i * 2 + h) % 3] + 24, t + h * H, H * 0.8, 'square', 0.03));
+    chipNote(ch.root - 12 + (i % 2 ? 12 : 0), t, H * 1.6, 'triangle', 0.12);
+    if (i % 2 === 0) { const o = osc('square', 160, t, t + 0.1); o.frequency.exponentialRampToValueAtTime(50, t + 0.08); const g = envG(t, 0.001, 0.12, 0, 0.08); o.connect(g); g.connect(BO()); }
+    if (i === 2 || i === 6) chipNoise(t, 0.08, 3000, 0.12); chipNoise(t + H, 0.02, 9000, 0.04);
+    if (c) chipNote(quantPenta(c.midi) + 12, t, STEP * 0.8, 'sawtooth', 0.03);
+  }
+  if (wild) { gHat(t + H * 0.5, false, 0.6); woodblock(t + H, true, 0.5); }
+};
+
+/* ---- 孵化音效：大聲的曲風才爆炸，其他是可愛的小聲音（每隻鴨子固定一種） ---- */
+const CUTE = ['boing', 'twinkle', 'bubbles', 'squeak', 'chirp', 'harp'];
+function cuteSfx(kind, c) {
+  const t = ctx.currentTime + 0.02, out = master, hi = 72 + ((c.midi % 12) + 12) % 12;
+  const tone = (type, f0, f1, t0, dur, vol) => { const o = osc(type, f0, t0, t0 + dur + 0.05); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const g = envG(t0, 0.004, vol, 0, dur); o.connect(g); g.connect(out); return o; };
+  if (kind === 'boing') { const o = tone('sine', 180, 0, t, 0.6, 0.28); o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.12); o.frequency.exponentialRampToValueAtTime(260, t + 0.5);
+    const v = osc('sine', 18, t, t + 0.6), vg = ctx.createGain(); vg.gain.setValueAtTime(60, t); vg.gain.linearRampToValueAtTime(0, t + 0.55); v.connect(vg); vg.connect(o.frequency); }
+  if (kind === 'twinkle') [0, 4, 7, 12, 16].forEach((n, k) => { const g = envG(t + k * 0.07, 0.002, 0.12, 0, 0.7); osc('sine', mtof(hi + n), t + k * 0.07, t + k * 0.07 + 0.8).connect(g); g.connect(out); });
+  if (kind === 'bubbles') for (let k = 0; k < 4; k++) tone('sine', 300 + Math.random() * 200, 1100 + Math.random() * 600, t + k * 0.08 + Math.random() * 0.03, 0.07, 0.22);
+  if (kind === 'squeak') { const o = tone('square', 900, 0, t, 0.28, 0.08); o.frequency.setValueAtTime(900, t); o.frequency.linearRampToValueAtTime(1500, t + 0.08); o.frequency.linearRampToValueAtTime(1100, t + 0.25); }
+  if (kind === 'chirp') [0, 0.11, 0.2].forEach(d => tone('sine', 2400, 3600, t + d, 0.06, 0.12));
+  if (kind === 'harp') [0, 2, 4, 7, 9, 12, 14, 16].forEach((n, k) => { const g = envG(t + k * 0.04, 0.002, 0.09, 0, 0.6); osc('triangle', mtof(hi - 12 + n), t + k * 0.04, t + k * 0.04 + 0.7).connect(g); g.connect(out); });
+}
+function hatchSfx(c) {
+  if (LOUD.includes(GENRE)) { sfxSplash(); sfxFanfare(c); return; }
+  const k = (c.r * 7 + c.g * 13 + c.b * 3) % CUTE.length; cuteSfx(CUTE[k], c);
+}
+function startChime() { if (!ctx) return; const t = ctx.currentTime + 0.05; if (bandBus) { bandBus.gain.cancelScheduledValues(t); bandBus.gain.setValueAtTime(0.0001, t); bandBus.gain.linearRampToValueAtTime(bandLevel, t + 6); } [0, 7, 12, 16, 19].forEach((n, k) => { const g = envG(t + k * 0.09, 0.003, 0.08, 0, 0.9); osc('sine', mtof(64 + n), t + k * 0.09, t + k * 0.09 + 1).connect(g); g.connect(master); }); }
+$('gGrid').innerHTML = GENRES.map(g => `<button class="gbtn" data-g="${g.id}" aria-label="${g.label}"><span>${g.icon}</span><small>${g.label}</small></button>`).join('') + '<button class="gbtn" data-g="off" aria-label="Music off"><span>🔇</span><small>Off</small></button>';
+setGenre(GENTLE[Math.floor(Math.random() * GENTLE.length)]);       // 每次進來是不同的溫和曲風
 
 /* ======================= DJ 台：把鴨子放進格子排節奏 ======================= */
 const SEQ = {rows: [], cols: 16, marks: []};
@@ -2125,7 +2230,7 @@ setInterval(() => {
     `tilt b ${f(oriRaw.b)} g ${f(oriRaw.g)} a ${f(oriRaw.a)}`,
     `neutral ${neutral ? f(neutral.b) + ' / ' + f(neutral.g) + ' / ' + f(neutral.a) : '-'}`,
     `tremor ${f(instS)}  ${curHz ? curHz.toFixed(1) + 'Hz' : '-'}  ${mutationOf(instS)}`,
-    `L ${f(L)}  egg ${egg ? Math.round(egg.prog * 100) + '%' : '-'}`,
+    `L ${f(L)}  tw ${f(pose.tw)}°  egg ${egg ? Math.round(egg.prog * 100) + '%' : '-'}`,
     `ducks ${flock.length} / stage ${ducks.length}  bpm ${BPM}  ${GENRE}  band ${f(bandLevel)}`
   ].filter(Boolean).join('\n');
 }, 250);
@@ -2349,7 +2454,7 @@ function hatchFrom(c, x0, y0, discPos) {
     const top = document.createElement('div'), bot = document.createElement('div');
     [top, bot].forEach((s, k) => { s.className = 'shell ' + (k ? 'bot' : 'top'); s.style.background = c.css; s.style.left = (x1 - 17) + 'px'; s.style.top = (y1 - 21 + k * 21) + 'px'; document.body.appendChild(s); });
     setTimeout(() => {
-      sfxCrack(); sfxSplash(); puff(x1, y1); sfxFanfare(c);
+      sfxCrack(); puff(x1, y1); hatchSfx(c);
       top.style.transform = 'translate(-30px,-34px) rotate(-70deg)'; bot.style.transform = 'translate(28px,26px) rotate(50deg)'; top.style.opacity = bot.style.opacity = '0';
       const d = {id: nextId++, c, stage: false, thumb: portraitURL(c), disc: discPos};
       flock.push(d); enterStage(d); burstFeathers(sunWorldOf(c, 13), duckColors(c).body, c.rarity !== 'Common' ? 40 : 20, c.rarity !== 'Common' ? 1.6 : 1);
@@ -2369,7 +2474,7 @@ $('goBtn').onclick = async () => {
   const perm = askMotion();                       // iOS 要在點擊的當下要權限
   iosAudioUnlock(); keepAwake();
   try { initAudio(); ctx.resume(); } catch (e) {}
-  try { metalIntro(); } catch (e) {}
+  try { startChime(); } catch (e) {}
   $('intro').style.display = 'none';
   syncClock(); setInterval(scheduler, 25); setInterval(resync, 15000);
   const ok = await perm, before = motionSeen;

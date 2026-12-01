@@ -270,7 +270,9 @@ header{display:block}
 .dbg[hidden]{display:none}
 
 body.nohatch #discWrap{opacity:.55;filter:saturate(.6)}
-body.nohatch #hatchBtn{background:rgba(255,255,255,.95);box-shadow:0 0 0 2px #1d1c22 inset}
+body.nohatch #hatchBtn{background:rgba(255,255,255,.95);box-shadow:0 0 0 2px #1d1c22 inset;animation:eggNudge 1.6s ease-in-out infinite}
+@keyframes eggNudge{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(10deg)}30%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){body.nohatch #hatchBtn{animation:none}}
 
 .djMode{border:0;border-radius:999px;padding:0 11px;height:36px;font-weight:600;font-size:13px;font-family:inherit;background:#fff;color:#1d1c22;flex:none;white-space:nowrap;cursor:pointer}
 #djBand{opacity:.45}#djBand.on{opacity:1;box-shadow:0 0 0 2px #fff inset}
@@ -296,7 +298,7 @@ body.beatMode #djBtn{box-shadow:0 0 0 3px #1d1c22 inset;background:#fff}
     <h1 id="appTitle">Duuuuuuck!</h1>
     <div class="hbtns">
       <button class="ibtn" id="upBtn" aria-label="Bring every duck on stage">📣</button>
-      <button class="ibtn" id="hatchBtn" aria-label="Pause hatching">🥚</button>
+      <button class="ibtn" id="hatchBtn" aria-label="Start hatching">🥚</button>
       <button class="ibtn" id="allBtn" aria-label="Send every duck off stage">🤫</button>
       <button class="ibtn" id="playBtn" aria-label="Music style">🤘</button>
       <button class="ibtn" id="lvlBtn" hidden aria-label="Tremor sensitivity: Low">〰·</button>
@@ -1554,7 +1556,7 @@ function hint(msg, ms = 6000) { return; const h = $('hint'); h.textContent = msg
 
 /* ---- 手機感測器 ---- */
 let Rcur = null, R0 = null, twS = 0; const pose = {x: 0, y: 0, tw: 0};
-let motionSeen = 0, neutral = null, oriRaw = {b: 0, g: 0, a: null}, lastMotionT = 0, steer = 0, HATCH_ON = true;
+let motionSeen = 0, neutral = null, oriRaw = {b: 0, g: 0, a: null}, lastMotionT = 0, steer = 0, HATCH_ON = false;      // 一進來先不孵，按 🥚 才開始
 const L_MID = 0.5, L_DEG = 70;      // 順時針 80° 到全白，逆時針 80° 到全黑
 const rr = [];
 const RANGE = 40;          // 傾斜幾度到達色環邊緣
@@ -1866,9 +1868,11 @@ function startPointer(msg) { source = 'pointer'; $('photoBtn').setAttribute('ari
 /* ---- 暫停孵化：點還是會動、顏色照看，但不會生蛋，可以專心聽鴨子 ---- */
 $('hatchBtn').onclick = () => {
   HATCH_ON = !HATCH_ON; egg = null; document.body.classList.toggle('nohatch', !HATCH_ON);
-  $('hatchBtn').textContent = HATCH_ON ? '🥚' : '⏸️'; $('hatchBtn').setAttribute('aria-label', HATCH_ON ? 'Pause hatching' : 'Resume hatching');
+  $('hatchBtn').textContent = HATCH_ON ? '⏸️' : '🥚'; $('hatchBtn').setAttribute('aria-label', HATCH_ON ? 'Pause hatching' : 'Start hatching');     // 按鈕顯示「按下去會做什麼」
   try { if (!HATCH_ON) unhush(false); } catch (e) {}
 };
+
+document.body.classList.add('nohatch');
 
 /* ======================= 用手指轉視角：左右拖＝繞著鴨群轉、上下拖＝俯視到仰視、兩指縮放 ======================= */
 const PIVOT = [0, 0.3, -0.4];

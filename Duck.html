@@ -89,9 +89,12 @@ h1{font-size:clamp(17px,5vw,22px);font-weight:600;letter-spacing:.02em;white-spa
 /* 鴨子資料卡 */
 .sheetWrap{position:fixed;inset:0;z-index:45;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,10,20,0);pointer-events:none;transition:background .3s}
 .sheetWrap.open{background:rgba(10,10,20,.45);pointer-events:auto}
-.sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:#fff;color:var(--ink);border-radius:26px 26px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .38s cubic-bezier(.2,1,.3,1)}
+.sheet{width:100%;max-width:560px;max-height:78vh;max-height:80dvh;overscroll-behavior:contain;overflow-y:auto;background:#fff;color:var(--ink);border-radius:26px 26px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .38s cubic-bezier(.2,1,.3,1)}
 .sheetWrap.open .sheet{transform:translateY(0)}
-.grab{width:44px;height:5px;border-radius:3px;background:#d6d5d1;margin:0 auto 6px}
+.grab{width:44px;height:5px;border-radius:3px;background:#d6d5d1;margin:0 auto}
+.shead{position:sticky;top:-10px;z-index:3;margin:-10px -18px 6px;padding:12px 14px 8px;display:flex;align-items:center;justify-content:center;background:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);touch-action:none}
+.sclose{position:absolute;right:12px;top:6px;width:40px;height:40px;border-radius:50%;border:0;background:#efeee9;color:#1d1c22;font-size:18px;font-weight:600;cursor:pointer}
+.sclose:active{transform:scale(.92)}
 .portrait{position:relative;height:190px;border-radius:20px;overflow:hidden;cursor:pointer}
 .portrait canvas{width:100%;height:100%;display:block}
 .portrait .tap{position:absolute;right:10px;bottom:8px;font-size:12px;color:#fff;background:rgba(0,0,0,.28);border-radius:999px;padding:3px 9px}
@@ -327,7 +330,7 @@ body.nohatch #hatchBtn{background:rgba(255,255,255,.95);box-shadow:0 0 0 2px #1d
 
 <div class="sheetWrap" id="sheetWrap" aria-hidden="true">
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
-    <div class="grab"></div>
+    <div class="shead" id="sHead"><div class="grab"></div><button class="sclose" id="sClose" aria-label="Close">✕</button></div>
     <div class="portrait" id="portrait"><canvas id="sheetCanvas"></canvas><span class="tap">Tap to squeeze</span></div>
     <div class="sname"><h2 id="sTitle"></h2><span class="rar" id="sRar"></span></div>
     <div class="hexline"><i id="sSw"></i><span id="sHex"></span></div>
@@ -676,6 +679,18 @@ Renderer.prototype.bg = function (t, f, tint) {
 };
 
 // 畫一隻鴨：base = 世界座標矩陣；st = 動作（拍翅膀、張嘴）
+const GLITCH_PALS = [
+  [[1, 0.15, 0.75], [0.15, 0.95, 1]],      // 霓虹：粉紅＋青（原本那組）
+  [[1, 0.6, 0.8], [0.6, 1, 0.85]],         // 糖果：草莓＋薄荷
+  [[0.06, 0.06, 0.08], [1, 1, 1]],         // 黑白
+  'rainbow',                               // 彩虹：分身的顏色一直轉
+  [[1, 0.82, 0.2], [0.82, 0.85, 0.9]],     // 金＋銀
+  [[1, 0.2, 0.1], [1, 0.62, 0.05]],        // 火焰：紅＋橘
+  [[0.1, 0.35, 1], [0.1, 0.9, 0.75]],      // 海洋：藍＋青綠
+  [[0.6, 1, 0.1], [0.62, 0.15, 1]],        // 毒藥：螢光綠＋紫
+  [[1, 0.5, 0.15], [0.55, 0.25, 0.95]],    // 夕陽：橘＋紫羅蘭
+  [[1, 0.45, 0.85], [0.7, 0.7, 1]]         // 蒸氣波：粉紅＋薰衣草
+];
 /* ======================= 黃色小鴨模型 + 配件（精緻版） ======================= */
 const BODY_T = {classic: {x: 1, y: 1, z: 1, h: 1}, chubby: {x: 1.08, y: 1.1, z: 1.16, h: 0.95}, tall: {x: 0.94, y: 1.16, z: 0.9, h: 1.06},
   noodle: {x: 1.55, y: 0.8, z: 0.78, h: 0.9}, tiny: {x: 0.78, y: 0.8, z: 0.8, h: 1.3}, pear: {x: 1.1, y: 1.22, z: 1.25, h: 0.84}, loaf: {x: 1.28, y: 0.84, z: 1.06, h: 0.95}};
@@ -701,7 +716,9 @@ function drawDuck(R, c, base, st) {
   // 故障分身（顫抖很大時）
   if (!simple && (mut === 'quaking' || mut === 'earthquake') && Math.floor(t * 11) % 3 !== 1) {
     const o = 0.03 + (Math.sin(t * 29) * 0.5 + 0.5) * 0.035, k = 0.985;
-    [[[1, 0.15, 0.75], -o * 2, o * 1.2], [[0.15, 0.95, 1], -o * 1.2, -o * 1.6]].forEach(([gc, dx, dy]) => {
+    if (c.gp == null) c.gp = Math.floor(Math.random() * GLITCH_PALS.length);        // 每隻故障鴨隨機抽一組分身配色，抽到就固定
+    const pal = GLITCH_PALS[c.gp % GLITCH_PALS.length], gcs = pal === 'rainbow' ? [hsvAt((t * 90) % 360, 0.9, 1), hsvAt((t * 90 + 150) % 360, 0.9, 1)] : pal;
+    [[gcs[0], -o * 2, o * 1.2], [gcs[1], -o * 1.2, -o * 1.6]].forEach(([gc, dx, dy]) => {
       R.ell(part(B, dx, dy, 0, 1.05 * bt.x * k, 0.62 * bt.y * k, 0.82 * bt.z * k), gc, {emis: 0.9});
       R.ell(part(B, 0.5 + dx, 0.86 * bt.y + dy, 0, 0.56 * bt.h * k, 0.54 * bt.h * k, 0.54 * bt.h * k), gc, {emis: 0.9});
     });
@@ -1487,9 +1504,10 @@ function hsvAt(hDeg, s, v) {
   return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6];
 }
 // HSL：亮度 0＝全黑、0.5＝最鮮豔的純色、1＝全白，深淺兩邊都有完整的層次
+const SAT_G = 0.55;
 function hslAt(hDeg, s, l) { const v = l + s * Math.min(l, 1 - l), sv = v ? 2 * (1 - l / v) : 0; return hsvAt(hDeg, sv, v); }
 function colorAt(x, y, Lk) {
-  const r = Math.min(1, Math.hypot(x, y)), hd = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, v = hslAt(hd, r, Lk);
+  const r = Math.min(1, Math.hypot(x, y)), hd = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, v = hslAt(hd, Math.pow(r, SAT_G), Lk);   // 鮮豔的顏色佔大部分面積，灰色只在正中間一小點
   return {rgb: [Math.round(v[0] * 255), Math.round(v[1] * 255), Math.round(v[2] * 255)], h: hd, C: r, r};
 }
 function buildDisc() {
@@ -1499,7 +1517,7 @@ function buildDisc() {
   for (let py = 0; py < n; py++) for (let px = 0; px < n; px++) {
     const dx = (px + 0.5 - n / 2) / R, dy = (py + 0.5 - n / 2) / R, r = Math.hypot(dx, dy), k = (py * n + px) * 4;
     if (r > 1.01) { d[k + 3] = 0; continue; }
-    const v = hslAt((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, r), L);
+    const v = hslAt((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.pow(Math.min(1, r), SAT_G), L);
     d[k] = v[0] * 255; d[k + 1] = v[1] * 255; d[k + 2] = v[2] * 255; d[k + 3] = clamp((1.01 - r) * R, 0, 1) * 255;
   }
   bctx.putImageData(img, 0, 0); discL = L; discDirty = false;
@@ -1641,7 +1659,7 @@ const gulps = [];
 function hslOf(c) { const r = c.r / 255, g = c.g / 255, b = c.b / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2; let h = 0;
   if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; }
   return {h: (h * 60 + 360) % 360, s: d ? Math.min(1, d / (1 - Math.abs(2 * l - 1))) : 0, l}; }
-function sunXY(c) { const {h, s} = hslOf(c), a = h * Math.PI / 180; return [Math.cos(a) * s, Math.sin(a) * s]; }          // 這個顏色在太陽上的位置（-1～1）
+function sunXY(c) { const {h, s: s0} = hslOf(c), s = Math.pow(s0, 1 / SAT_G), a = h * Math.PI / 180; return [Math.cos(a) * s, Math.sin(a) * s]; }          // 這個顏色在太陽上的位置（-1～1）
 function sunScreen(c) { const r = disc.getBoundingClientRect(), R = r.width / 2 - PAD, q = sunXY(c); return [r.left + r.width / 2 + q[0] * R, r.top + r.height / 2 + q[1] * R]; }
 function screenToWorld(x, y, D) {      // 螢幕上一點 → 天空裡、離鏡頭 D 遠的位置
   const r = $('skyCanvas').getBoundingClientRect(), nx = ((x - r.left) / r.width) * 2 - 1, ny = 1 - ((y - r.top) / r.height) * 2;
@@ -1709,7 +1727,7 @@ function updateInput(now) {
   const px = lean.x, py = lean.y;
   if (source === 'motion' && neutral) {
     let x = pose.x / RANGE, y = pose.y / RANGE; const m = Math.hypot(x, y);
-    if (m > 0) { const m2 = Math.pow(Math.min(1, m), 1.35); x *= m2 / m; y *= m2 / m; }      // 中間細、外圈快：比較好微調
+    if (m > 1) { x /= m; y /= m; }
     leanT.x = x; leanT.y = y;
     const a = analyseMotion(t), last = rr[rr.length - 1];
     if (last) { jitA.x = (jitA.x + (last.g - a.mg) * dt) * 0.9; jitA.y = (jitA.y + (last.b - a.mb) * dt) * 0.9; }
@@ -1737,7 +1755,7 @@ function updateInput(now) {
   else if (active) {
     // 大動作＝重新選色：蛋滾掉。小幅移動：蛋跟著你走，顏色也跟著變；孵出來的就是破殼那一刻蛋底下的顏色
     if (egg && (leanSpeed > 0.9 || Math.abs(egg.L - L) > 0.15)) { if (egg.prog > 0.3) tipOver(egg); egg = null; }
-    if (!egg && !lockAt && stillFor > 0.35 && leanSpeed < 0.2) egg = {x: lean.x, y: lean.y, L, prog: 0, hz: 0, hzN: 0, ampSum: 0, n: 0, c: null};
+    if (!egg && !lockAt && stillFor > 0.35 && leanSpeed < 0.2 && Math.hypot(lean.x, lean.y) > 0.1) egg = {x: lean.x, y: lean.y, L, prog: 0, hz: 0, hzN: 0, ampSum: 0, n: 0, c: null};
     if (egg) {
       egg.x += (lean.x - egg.x) * 0.3; egg.y += (lean.y - egg.y) * 0.3; egg.L = L;
       const ec = colorAt(egg.x, egg.y, egg.L);
@@ -2058,7 +2076,7 @@ bandStep = function (t, i, slot, d, c, n, wild, H, k) {
   } else if (G === 'reggae') {
     if (i === 4) { kick4(t, 0.8); woodblock(t, false, 0.6); }                    // one drop
     gHat(t + (i % 2 ? sw : 0), false, 0.5);
-    if (i % 2 === 1) { const bp = ctx.createBiquadFilter(); wah(ch.notes.map(m => m + 12), t, H * 0.6, false, 0.07); }   // 反拍的刷弦
+    if (i % 2 === 1) { wah(ch.notes.map(m => m + 12), t, H * 0.6, false, 0.07); }   // 反拍的刷弦
     const bl = [[0, 0], [1, 0], [3, 7], [5, 12], [6, 10]].find(b => b[0] === i); if (bl) synBass(ch.root - 12 + bl[1], t, STEP * 0.9, 'sine', 0.24, 450);
     if (i === 0) pad(ch.notes, t, STEP * 8, 900, 0.02, 0.3);
     if (c) lead(quantPenta(c.midi) + 12, t, STEP * 1.2, 'square', 0.03);
@@ -2372,6 +2390,14 @@ function openSheet(d) {
 }
 function closeSheet() { sheetDuck = null; $('sheetWrap').classList.remove('open'); $('sheetWrap').setAttribute('aria-hidden', 'true'); }
 $('sheetWrap').addEventListener('click', ev => { if (ev.target.id === 'sheetWrap') closeSheet(); });
+$('sClose').onclick = ev => { ev.stopPropagation(); closeSheet(); };
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && sheetDuck) closeSheet(); });
+{ // 往下滑關閉：抓上面那條，或內容已經捲到最上面時往下拉
+  let y0 = null, dy = 0; const sh = $('sheet');
+  sh.addEventListener('touchstart', e => { const onHead = e.target.closest('#sHead'); y0 = (onHead || sh.scrollTop <= 0) ? e.touches[0].clientY : null; dy = 0; }, {passive: true});
+  sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0 && sh.scrollTop <= 0) { sh.style.transition = 'none'; sh.style.transform = `translateY(${dy}px)`; } }, {passive: true});
+  sh.addEventListener('touchend', () => { if (y0 == null) return; sh.style.transition = ''; sh.style.transform = ''; if (dy > 90) closeSheet(); y0 = null; });
+}
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeSheet(); });
 $('portrait').onclick = () => { if (!sheetDuck || !ctx) return; squeezeT = performance.now() / 1000; squeak(ctx.currentTime, sheetDuck.c, 1.2); };   // 捏一下：橡皮鴨的吱
 $('sHear').onclick = () => { if (!sheetDuck || !ctx) return; const d = sheetDuck; voice(d.c, ctx.currentTime, 1); skillFX(d, ctx.currentTime); squeezeT = performance.now() / 1000; if (d.stage) { d.quackT = performance.now() / 1000; quackFX(d); } };

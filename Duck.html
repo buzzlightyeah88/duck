@@ -272,6 +272,14 @@ header{display:block}
 body.nohatch #discWrap{opacity:.55;filter:saturate(.6)}
 body.nohatch #hatchBtn{background:rgba(255,255,255,.95);box-shadow:0 0 0 2px #1d1c22 inset}
 
+.djMode{border:0;border-radius:999px;padding:0 11px;height:36px;font-weight:600;font-size:13px;font-family:inherit;background:#fff;color:#1d1c22;flex:none;white-space:nowrap;cursor:pointer}
+#djBand{opacity:.45}#djBand.on{opacity:1;box-shadow:0 0 0 2px #fff inset}
+.djFlat{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:18px;cursor:pointer}
+body.beatMode #djBtn{box-shadow:0 0 0 3px #1d1c22 inset;background:#fff}
+.djTop{flex-wrap:wrap;row-gap:10px}
+.djTop .bpm{order:10;flex:1 1 100%;display:flex;align-items:center;gap:10px}
+.djTop #djMode{margin-right:auto}
+
 </style>
 </head>
 <body>
@@ -314,7 +322,9 @@ body.nohatch #hatchBtn{background:rgba(255,255,255,.95);box-shadow:0 0 0 2px #1d
   <button class="ibtn feverBtn" id="feverBtn" disabled aria-label="Frenzy">🔥</button>
   <div class="dj" id="dj" hidden role="dialog" aria-label="Duck beat mixer">
     <div class="djTop">
+      <button class="djMode" id="djMode" aria-label="Free mode">🎶 Free</button>
       <button class="ibtn" id="djPlay" aria-label="Pause">⏸</button>
+      <button class="ibtn" id="djBand" aria-label="Backing band off">🥁</button>
       <div class="bpm"><b id="bpmVal">100</b><input type="range" id="bpm" min="60" max="180" value="100" aria-label="Tempo in BPM"></div>
       <button class="ibtn" id="djCols" aria-label="Number of steps">16</button>
       <button class="ibtn" id="djRand" aria-label="Random beat">🎲</button>
@@ -323,7 +333,7 @@ body.nohatch #hatchBtn{background:rgba(255,255,255,.95);box-shadow:0 0 0 2px #1d
     </div>
     <div class="djGrid" id="djGrid"></div>
     <div class="djAdd" id="djAdd"></div>
-    <div class="djFx"><small>LP</small><input type="range" id="djFilter" min="-100" max="100" value="0" aria-label="DJ filter: left muffles, right thins"><small>HP</small></div>
+    <div class="djFx"><small>LP</small><input type="range" id="djFilter" min="-100" max="100" value="0" aria-label="DJ filter: left muffles, right thins"><small>HP</small><button class="djFlat" id="djFlat" aria-label="Reset filter to the middle">⟲</button></div>
   </div>
   <div class="flock" aria-label="Your flock"><span class="fc" id="flockCount">0</span><div class="cards" id="cards"><div class="none"></div></div></div>
 </div>
@@ -982,7 +992,7 @@ function drawExtra3(R, c, B, bt, ex, ac, t, flap) {
 }
 
 function duckPortrait(R, c, t = 0) {
-  R.begin([1.4, 1.5, 5.6], [0.15, 0.55, 0], 0.62);
+  R.begin([1.6, 1.8, 6.6], [0.15, 0.95, 0], 0.66);      // 拉遠一點、往上看：氣球、高帽子、天線都不會被裁掉
   drawDuck(R, c, M.chain(M.RY(-0.6), M.S(0.95, 0.95, 0.95)), {flap: 0.3, open: 0.1, t});
 }
 
@@ -1412,7 +1422,7 @@ function scheduler() {
   while (nextCtx < ctx.currentTime + 0.2) {
     try {
     const t = nextCtx, i = ((nextK % STEPS) + STEPS) % STEPS, wild = performance.now() / 1000 < feverUntil, H = STEP / 2;
-    const stage = ducks.filter(d => !d.leaving), on = seqOn();
+    const stage = ducks.filter(d => !d.leaving).sort((a, b) => a.id - b.id), on = MODE === 'beat';      // 自由模式：照孵化順序唱
     let list, d, n, slot;
     if (on) {            // DJ 台有排拍子：照格子唱，同一格可以好幾隻一起
       const col = ((nextK % SEQ.cols) + SEQ.cols) % SEQ.cols; slot = col;
@@ -1422,7 +1432,9 @@ function scheduler() {
       n = stage.length; const L = Math.max(STEPS, n); slot = ((nextK % L) + L) % L; d = slot < n ? stage[slot] : null; list = d ? [d] : [];
     }
     const c = d && d.c, root = rootOf(c);
-    if (playing && n > 0 && GENRE !== 'metal') bandStep(t, i, slot, d, c, n, wild, H, nextK);
+    const band = !on || BEAT_BAND;          // 節奏模式：預設只有格子裡的鴨子出聲，樂團可另外打開
+    if (!band) {}
+    else if (playing && n > 0 && GENRE !== 'metal') bandStep(t, i, slot, d, c, n, wild, H, nextK);
     else if (playing && n > 0) {
       if (wild) { mKick(t); mKick(t + H); mSnare(t + H / 2, 0.8); mSnare(t + H * 1.5, 0.8); cymbal(t, i % 2 ? 'china' : 'crash', 0.7); }
       else {
@@ -1458,7 +1470,7 @@ const discBg = document.createElement('canvas'), bctx = discBg.getContext('2d');
 let DS = 0, discL = -1, discDirty = true, lastBuild = 0;
 const DPR = Math.min(2, window.devicePixelRatio || 1);
 let L = 0.5;
-const lean = {x: 0, y: 0}, leanT = {x: 0, y: 0}, jit = {x: 0, y: 0}, jitA = {x: 0, y: 0};
+const lean = {x: 0, y: 0}, lean1 = {x: 0, y: 0}, leanHist = [], hp = {b: 0, g: 0, a: 0, ok: false}, leanT = {x: 0, y: 0}, jit = {x: 0, y: 0}, jitA = {x: 0, y: 0};
 let inst = 0, instS = 0, curHz = null, leanSpeed = 0, lastFrameT = 0, stillFor = 0;
 const LEVELS = [['Low', 1.8], ['Mid', 1], ['High', 0.55]];
 let levelIdx = 0;
@@ -1555,7 +1567,7 @@ window.addEventListener('deviceorientation', e => {
   const Q = relM(R0, Rcur), D = 180 / Math.PI;
   pose.x = -Math.asin(clamp(Q[2][0], -1, 1)) * D; pose.y = Math.asin(clamp(Q[2][1], -1, 1)) * D;
   pose.tw = 2 * Math.atan2(Q[1][0] - Q[0][1], 1 + Q[0][0] + Q[1][1] + Q[2][2]) * D;     // 繞螢幕中心的轉動，逆時針為正
-  if (source === 'motion' && e.alpha != null) { twS += (pose.tw - twS) * 0.25; const tw = Math.abs(twS) < 3 ? 0 : twS - Math.sign(twS) * 3; setL(clamp(L_MID - tw / L_DEG * 0.5, 0.04, 0.96)); }
+  if (source === 'motion' && e.alpha != null) { twS += (pose.tw - twS) * 0.08; const tw = Math.abs(twS) < 3 ? 0 : twS - Math.sign(twS) * 3; setL(clamp(L_MID - tw / L_DEG * 0.5, 0.04, 0.96)); }
 });
 function rotM(a, b, g) {   // W3C：R = Rz(α)·Rx(β)·Ry(γ)
   const d = Math.PI / 180, cA = Math.cos(a * d), sA = Math.sin(a * d), cB = Math.cos(b * d), sB = Math.sin(b * d), cG = Math.cos(g * d), sG = Math.sin(g * d);
@@ -1565,7 +1577,10 @@ function relM(A, B) { const Q = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let i = 
 window.addEventListener('devicemotion', e => {
   const r = e.rotationRate; if (!r || r.alpha == null || r.beta == null) return; motionSeen++;
   const t = performance.now() / 1000, dt = lastMotionT ? clamp(t - lastMotionT, 0.002, 0.1) : 1 / 60; lastMotionT = t;
-  rr.push({t, a: r.alpha, b: r.beta, g: r.gamma}); while (rr.length && rr[0].t < t - 1.6) rr.shift();
+  // 高通濾波：只留 2Hz 以上的抖動（手抖 4～12Hz），慢慢轉手機選色不算抖
+  const kH = 1 - Math.exp(-dt / 0.08); if (!hp.ok) { hp.b = r.beta; hp.g = r.gamma; hp.a = r.alpha; hp.ok = true; }
+  hp.b += (r.beta - hp.b) * kH; hp.g += (r.gamma - hp.g) * kH; hp.a += (r.alpha - hp.a) * kH;
+  rr.push({t, a: r.alpha, b: r.beta, g: r.gamma, hb: r.beta - hp.b, hg: r.gamma - hp.g, ha: r.alpha - hp.a}); while (rr.length && rr[0].t < t - 1.6) rr.shift();
   if (source !== 'motion') return;
   if (oriRaw.a == null && Math.abs(r.alpha) > 1.5) { steer = clamp(steer - r.alpha * dt, -L_DEG, L_DEG); setL(L_MID + steer / L_DEG * 0.5); }    // 沒有方位角時的備案：陀螺儀，順時針變淺
 });
@@ -1578,10 +1593,20 @@ function zeroHz(vals, span) {
   for (const v of vals) { const s = v - m > th ? 1 : v - m < -th ? -1 : 0; if (s && side && s !== side) n++; if (s) side = s; }
   const hz = n / 2 / span; return hz >= 3 && hz <= 20 ? hz : null;
 }
+// 抖動強度（°/s）→ 分數：用對數刻度，四個等級各佔一段
+// 2.5°/s 以下＝很穩（Zen），2.5～6＝會晃（Jittery），6～18＝故障（Glitchy），18 以上＝地震（Earthquake）
+const TREMOR_PTS = [[0.8, 0], [2.5, 0.3], [6, 0.8], [18, 1.5], [60, 2.2]];      // 比舊版好達成：稍微用力抖就會故障
+let lastRms = 0;
+function tremorScore(rms) {
+  if (rms <= TREMOR_PTS[0][0]) return 0;
+  for (let i = 1; i < TREMOR_PTS.length; i++) { const [r0, s0] = TREMOR_PTS[i - 1], [r1, s1] = TREMOR_PTS[i]; if (rms <= r1) return s0 + (s1 - s0) * Math.log(rms / r0) / Math.log(r1 / r0); }
+  return 2.2;
+}
 function analyseMotion(t) {
   const w = rr.filter(s => s.t > t - 0.6); if (w.length < 8) return {rms: 0, mb: 0, mg: 0};
   const mb = w.reduce((a, s) => a + s.b, 0) / w.length, mg = w.reduce((a, s) => a + s.g, 0) / w.length;
-  const rms = Math.sqrt(w.reduce((a, s) => a + (s.b - mb) ** 2 + (s.g - mg) ** 2, 0) / w.length);
+  const rms = Math.sqrt(w.reduce((a, s) => a + s.hb ** 2 + s.hg ** 2 + s.ha ** 2, 0) / w.length);      // 三軸抖動強度，單位 °/s
+  lastRms = rms;
   const span = rr.length ? rr[rr.length - 1].t - rr[0].t : 0;
   const vb = rr.map(s => s.b), vg = rr.map(s => s.g);
   const varB = vb.reduce((a, v) => a + v * v, 0), varG = vg.reduce((a, v) => a + v * v, 0);
@@ -1732,16 +1757,19 @@ function updateInput(now) {
     const a = analyseMotion(t), last = rr[rr.length - 1];
     if (last) { jitA.x = (jitA.x + (last.g - a.mg) * dt) * 0.9; jitA.y = (jitA.y + (last.b - a.mb) * dt) * 0.9; }
     jit.x = jitA.x / RANGE * AMP; jit.y = jitA.y / RANGE * AMP;
-    inst = a.rms / (5 * LEVELS[levelIdx][1]) + leanSpeed * 1.2;
+    inst = tremorScore(a.rms);
   } else if (source === 'pointer') {
     const sp = analysePointer(t), base = pressing ? 0.012 : 0.004, k = base + Math.min(1, inst) * 0.04;
     jit.x = k * (Math.sin(t * 2 * Math.PI * 9.3) + 0.6 * Math.sin(t * 2 * Math.PI * 11.7 + 1) + 0.5 * (Math.random() - 0.5));
     jit.y = k * (Math.sin(t * 2 * Math.PI * 10.1 + 2) + 0.6 * Math.sin(t * 2 * Math.PI * 8.4) + 0.5 * (Math.random() - 0.5));
-    inst = sp / (110 * LEVELS[levelIdx][1]);
+    inst = sp / 110;
   }
-  const ease = source === 'motion' ? 0.07 : 0.4;
-  lean.x += (leanT.x - lean.x) * ease; lean.y += (leanT.y - lean.y) * ease;
-  leanSpeed = dt ? Math.hypot(lean.x - px, lean.y - py) / dt : 0;
+  // 兩層低通：選色的移動（慢）會過，手抖（快）會被濾掉，所以抖再大蛋也不會滾掉
+  const kL = 1 - Math.exp(-dt / (source === 'motion' ? 0.09 : 0.025));
+  lean1.x += (leanT.x - lean1.x) * kL; lean1.y += (leanT.y - lean1.y) * kL; lean.x += (lean1.x - lean.x) * kL; lean.y += (lean1.y - lean.y) * kL;
+  // 移動速度看 0.3 秒內的位移：來回抖會互相抵消，只有真的往某個方向移才算
+  leanHist.push({t, x: lean.x, y: lean.y}); while (leanHist.length > 2 && leanHist[1].t < t - 0.3) leanHist.shift();
+  { const h = leanHist[0], span = Math.max(0.05, t - h.t); leanSpeed = Math.hypot(lean.x - h.x, lean.y - h.y) / span; }
   instS += (inst - instS) * 0.18;
 
   const col = colorAt(lean.x, lean.y, L), c = makeColor(...col.rgb); c.ok = {h: col.h, C: col.C, L};
@@ -2114,6 +2142,13 @@ setGenre(GENTLE[Math.floor(Math.random() * GENTLE.length)]);       // 每次進�
 /* ======================= DJ 台：把鴨子放進格子排節奏 ======================= */
 const SEQ = {rows: [], cols: 16, marks: []};
 const SEQ_MAX = 8;
+let MODE = 'free', BEAT_BAND = false;      // free：台上鴨子照孵化順序輪流唱；beat：只唱格子裡排好的
+function setMode(m) {
+  MODE = m; document.body.classList.toggle('beatMode', m === 'beat');
+  $('djMode').textContent = m === 'beat' ? '🎛️ Beat' : '🎶 Free'; $('djMode').setAttribute('aria-label', m === 'beat' ? 'Beat mode: only the grid plays. Tap for free mode' : 'Free mode: ducks sing in hatch order. Tap for beat mode');
+  if (m === 'beat' && ctx && bandBus) { const now = ctx.currentTime; bandBus.gain.cancelScheduledValues(now); bandBus.gain.setTargetAtTime(BEAT_BAND ? bandLevel : bandLevel, now, 0.05); }
+}
+function audition(d) { if (!ctx || !d) return; const t = ctx.currentTime + 0.02; voice(d.c, t, 1); try { skillFX(d, t); } catch (e) {} if (d.stage) { d.quackT = performance.now() / 1000; quackFX(d); } }
 const seqOn = () => SEQ.rows.some(r => r.cells.some(Boolean));
 function setBPM(v) { BPM = clamp(Math.round(v), 60, 180); STEP = 60 / BPM / 2; $('bpm').value = BPM; $('bpmVal').textContent = BPM; }   // 只改間隔，不重排已經排好的拍子，才不會打結
 function seqAdd(d) {
@@ -2136,10 +2171,12 @@ $('djGrid').addEventListener('click', e => {
   if (e.target.classList.contains('rdel')) { SEQ.rows.splice(+row.dataset.r, 1); renderDJ(); return; }
   const cell = e.target.closest('.cell');
   if (cell) { const ci = +cell.dataset.c; r.cells[ci] = !r.cells[ci]; cell.classList.toggle('on', r.cells[ci]); if (r.cells[ci] && ctx) voice(r.d.c, ctx.currentTime, 0.6); }
-  if (e.target.classList.contains('rthumb') && ctx) voice(r.d.c, ctx.currentTime, 0.9);
+  if (e.target.classList.contains('rthumb')) audition(r.d);
 });
-$('djAdd').addEventListener('click', e => { const b = e.target.closest('.addd'); if (!b) return; const d = flock.find(x => x.id === +b.dataset.id); if (d) seqAdd(d); });
-$('djBtn').onclick = e => { e.stopPropagation(); $('dj').hidden = false; renderDJ(); };
+$('djAdd').addEventListener('click', e => { const b = e.target.closest('.addd'); if (!b) return; const d = flock.find(x => x.id === +b.dataset.id); if (d) { audition(d); seqAdd(d); } });     // 點一下先聽聲音，再放進格子
+$('djBtn').onclick = e => { e.stopPropagation(); $('dj').hidden = false; setMode('beat'); renderDJ(); };      // 打開 DJ 台＝進入節奏模式，全部先安靜
+$('djMode').onclick = () => setMode(MODE === 'beat' ? 'free' : 'beat');
+$('djBand').onclick = () => { BEAT_BAND = !BEAT_BAND; $('djBand').classList.toggle('on', BEAT_BAND); $('djBand').setAttribute('aria-label', BEAT_BAND ? 'Backing band on' : 'Backing band off'); };
 $('djClose').onclick = () => { $('dj').hidden = true; };
 $('bpm').oninput = e => setBPM(+e.target.value);
 $('djCols').onclick = () => { SEQ.cols = SEQ.cols === 16 ? 8 : SEQ.cols === 8 ? 32 : 16; renderDJ(); };
@@ -2159,7 +2196,10 @@ $('djFilter').oninput = e => {
   if (v < 0) { djF.type = 'lowpass'; djF.frequency.setTargetAtTime(20000 * Math.pow(0.012, -v / 100), now, 0.03); }
   else { djF.type = 'highpass'; djF.frequency.setTargetAtTime(Math.max(10, 20 * Math.pow(150, v / 100)), now, 0.03); }
 };
-$('djFilter').addEventListener('dblclick', e => { e.target.value = 0; e.target.oninput({target: e.target}); });
+function filterFlat() { $('djFilter').value = 0; $('djFilter').oninput({target: $('djFilter')}); }
+$('djFilter').addEventListener('dblclick', filterFlat);
+$('djFlat').onclick = filterFlat;
+{ let lastUp = 0; $('djFilter').addEventListener('pointerup', () => { const n = performance.now(); if (n - lastUp < 320) filterFlat(); lastUp = n; if (Math.abs(+$('djFilter').value) < 10) filterFlat(); }); }   // 點兩下回中間；放手時很接近中間就自動吸回去
 // 播放頭：跟著實際聽到的那一拍亮起來
 let lastCol = -1;
 function djFrame() {
@@ -2247,7 +2287,7 @@ setInterval(() => {
     `input ${source}  frame ${lastFrameMs.toFixed(0)}ms`,
     `tilt b ${f(oriRaw.b)} g ${f(oriRaw.g)} a ${f(oriRaw.a)}`,
     `neutral ${neutral ? f(neutral.b) + ' / ' + f(neutral.g) + ' / ' + f(neutral.a) : '-'}`,
-    `tremor ${f(instS)}  ${curHz ? curHz.toFixed(1) + 'Hz' : '-'}  ${mutationOf(instS)}`,
+    `tremor ${lastRms.toFixed(1)}°/s  score ${f(instS)}  ${curHz ? curHz.toFixed(1) + 'Hz' : '-'}  ${mutationOf(instS)}  egg avg ${egg && egg.n ? f(egg.ampSum / egg.n) : '-'}`,
     `L ${f(L)}  tw ${f(pose.tw)}°  egg ${egg ? Math.round(egg.prog * 100) + '%' : '-'}`,
     `ducks ${flock.length} / stage ${ducks.length}  bpm ${BPM}  ${GENRE}  band ${f(bandLevel)}`
   ].filter(Boolean).join('\n');

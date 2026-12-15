@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Duuuuuuck!</title>
 <!--
-  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 03:30，怎麼運作介紹頁；按鍵標示可開關；固定 8 拍；水平儀壞掉時可用滑鼠選色；關掉節奏台會回到輪流叫）
+  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 03:50，鴨子嗓音跟著曲風走；beat 直接操作、旋鈕加鍵；How 介紹頁詳細版；按鍵標示可開關；固定 8 拍；水平儀壞掉時可用滑鼠選色；關掉節奏台會回到輪流叫）
   跟 Duck.html、DuckCtl.html 放在同一個資料夾，三個檔都要留著。
   它會載入 DuckCtl.html 再加上選單操作。有問題就改開 DuckCtl.html（舊操作）。
 -->
@@ -206,35 +206,39 @@
   #hw .out{margin:10px 0;min-height:6.6em}#hw .out b{font-weight:600}#hw .play{border:0;border-radius:99px;padding:12px 24px;background:#1d1c22;color:#fff;font:inherit;cursor:pointer}
   #hw .lv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}#hw .lv div{border-radius:16px;padding:12px 14px;line-height:1.45}#hw .lv b{display:block;font-size:21px;font-weight:600}
   #hw .bar{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:10px 0}#hw .bar span{border-radius:10px;height:46px;background:#e9edf3;display:flex;align-items:center;justify-content:center;font-weight:600}
+  #hw .dt{background:#f3f8fc;border-radius:18px;padding:14px 18px;margin-top:14px;font-size:17px}#hw .dt b{font-weight:600}#hw code{font:500 .94em/1.5 ui-monospace,Menlo,Consolas,monospace;background:#e3eef7;border-radius:6px;padding:1px 6px}#hw .dt code{background:#fff}#hw .six{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}#hw .six div{border-radius:14px;padding:10px;background:#fff0c2;line-height:1.4;font-size:15px}#hw .six div:nth-child(n+4){background:#dff1fd}#hw .six b{display:block;font-size:22px;font-weight:600}#hw .eg td:first-child{white-space:nowrap;font-weight:600}
+  @media (max-width:720px){#hw .six{grid-template-columns:repeat(3,1fr)}#hw .eg td:first-child{white-space:normal}}
   @media (max-width:720px){#hw{font-size:17px}#hw section{padding:20px 18px}#hw .two,#hw .demo{grid-template-columns:1fr}#hw .demo img{max-width:220px;margin:auto}#hw .lv{grid-template-columns:1fr 1fr}#hw .notes button{font-size:10px}#hw .notes b{padding:1px}#hw th{white-space:normal}}`;
   document.head.appendChild(st5);
   const hw = document.createElement('div'); hw.id = 'hw'; hw.hidden = true; hw.lang = 'zh-Hant'; hw.setAttribute('role', 'dialog'); hw.setAttribute('aria-label', '怎麼運作？');
-  const SEC = ['數據', '色環', '聲音', '孵蛋', '節奏', '造型'];
+  const SEC = ['數據', '色環', '聲音', '孵蛋', '節奏', '造型', '精準度'];
   const row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`, flow = a => '<div class="flow">' + a.map(([x, y]) => `<span>${x}${y ? `<small>${y}</small>` : ''}</span>`).join('<i>→</i>') + '</div>';
   hw.innerHTML = `<nav>${SEC.map((s, i) => `<button data-go="${i}">${i + 1} ${s}</button>`).join('')}<button id="hwX">✕ 關閉</button></nav><div class="in">
   <h2>這隻鴨子怎麼運作？</h2><p class="lead">拿鴨子的姿勢決定顏色，顏色決定叫聲，手抖決定牠有多怪。</p>
-  <section><h3>1　數據從哪裡來</h3><p>鴨子肚子裡有一顆水平儀（MPU6050），每秒傳 50 筆資料，每筆 6 個數字。</p>
+  <section><h3>1　數據從哪裡來</h3><p>鴨子肚子裡有一顆六軸感測器（MPU6050）。它每 20 毫秒量一次，也就是每秒 50 筆，每筆 6 個數字：</p><div class="six"><div><b>ax</b>X 軸加速度</div><div><b>ay</b>Y 軸加速度</div><div><b>az</b>Z 軸加速度</div><div><b>gx</b>繞 X 軸的轉速</div><div><b>gy</b>繞 Y 軸的轉速</div><div><b>gz</b>繞 Z 軸的轉速</div></div><p>前三個來自加速度計，單位是 g（1 g＝地球重力）；後三個來自陀螺儀，單位是 °/s（每秒轉幾度）。X、Y、Z 是感測器自己的三個方向，校正時網頁會用重力找出哪邊是上面，所以在鴨子裡怎麼裝都可以。</p>
   ${flow([['手的動作', '傾斜、轉動、發抖'], ['水平儀', '加速度計＋陀螺儀'], ['ESP32', '鴨子裡的小電腦'], ['藍牙', ''], ['網頁', '算出顏色和聲音']])}
-  <div class="sw"><table>${row('加速度計', '量重力往哪邊拉，知道鴨子往哪裡斜、斜幾度')}${row('陀螺儀', '量每秒轉幾度（°/s），知道轉了多少、手有多抖')}${row('按鍵和旋鈕', '21 顆按鍵、2 個旋鈕：換曲風、排節奏、選鴨子、調音量')}${row('沒有鴨子時', '手機用內建的感測器；電腦用滑鼠在太陽上拖曳，晃滑鼠就當作手抖')}</table></div></section>
+  <div class="sw"><table>${row('加速度計', '範圍 ±2 g，16 位元，最小刻度約 0.00006 g。靜止時量到的就是重力，所以知道鴨子往哪斜、斜幾度')}${row('陀螺儀', '範圍 ±250°/s，最小刻度約 0.008°/s。用來算轉了多少、手有多抖')}${row('按鍵和旋鈕', '21 顆按鍵、2 個旋鈕：換曲風、排節奏、選鴨子、調音量。按鍵每 5 毫秒掃描一次，每次變化後 25 毫秒內的彈跳不算，避免按一下變成兩下')}${row('沒有鴨子時', '手機用內建的感測器；電腦用滑鼠在太陽上拖曳，晃滑鼠就當作手抖')}</table></div><div class="dt"><b>實際傳過來的一筆資料</b>　<code>M,244,244,938,3,-2,5</code><br>前三個除以 1000 是 g：0.244、0.244、0.938。後三個除以 10 是 °/s：0.3、－0.2、0.5。三個加速度平方相加再開根號約等於 1，代表鴨子沒有被甩動，量到的就是純重力。</div><div class="dt"><b>兩種感測器為什麼要一起用</b>　陀螺儀反應快，但誤差會越積越多，角度慢慢跑掉；加速度計不會跑掉，但手一晃就不準。所以平常用陀螺儀算角度，只要總加速度在 0.8～1.2 g 之間，就用重力方向慢慢把誤差拉回來。這叫做<b>感測器融合</b>。鴨子放著不動時，網頁也會自動扣掉陀螺儀的零點誤差。</div></section>
   <section><h3>2　動作怎麼變成顏色</h3><div class="two"><div class="wheel" role="img" aria-label="色環：角度是色相，離中心越遠越鮮豔"></div><div><p>左上角的太陽就是色環。把它想成一個盤子，上面有一顆珠子，鴨子往哪邊斜，珠子就往哪邊滾。</p>
-  <div class="sw"><table>${row('往哪邊斜', '色相：紅、黃、綠、藍、紫（0～360°）')}${row('斜多少', '鮮豔度：正中間是灰色，斜 40° 到最鮮豔的邊緣')}${row('像方向盤一樣轉', '深淺：順時針變淺、逆時針變深，約 70° 到底')}</table></div></div></div>
-  <h4>為什麼不會亂跳</h4><p>慢的移動算「選顏色」，快的抖動會被濾掉，另外拿去算手抖。所以手在抖，也選得到想要的顏色。紅、綠、藍各有 256 階，總共約 1677 萬色。</p></section>
+  <div class="sw"><table>${row('往哪邊斜', '色相：紅、黃、綠、藍、紫（0～360°）')}${row('斜多少', '鮮豔度：正中間是灰色，斜 40° 到最鮮豔的邊緣，超過也算 40°')}${row('像方向盤一樣轉', '深淺：順時針變淺、逆時針變深，約 70° 到底。3° 以內不算，避免不小心轉到。轉尾巴旋鈕也可以調')}</table></div></div></div>
+  <h4>為什麼不會亂跳</h4><p>同一份動作分成兩條路：慢的移動（約 2 Hz 以下）經過兩層低通濾波，拿去選顏色；快的抖動（約 2 Hz 以上）經過高通濾波，拿去算手抖。所以手在抖，也選得到想要的顏色。</p><div class="dt"><b>公式</b>（HSL 色彩模型）<br>距離 r ＝ 傾斜角 ÷ 40°，最大 1<br>色相 ＝ atan2（上下傾斜, 左右傾斜）<br>鮮豔度 ＝ r 的 0.55 次方。次方小於 1，灰色就只剩正中間一小塊，大部分面積都是鮮豔的顏色<br>深淺 ＝ 50% ± 旋轉角 ÷ 70° × 50%，限制在 4～96%<br>最後換算成紅、綠、藍，各 256 階：256 × 256 × 256 ＝ 16,777,216 色</div></section>
   <section><h3>3　顏色怎麼變成聲音</h3><p>沒有用任何錄音檔，每一聲都是網頁當場算出來的。色相每轉 24° 換一個音，總共 15 個音，從 147&nbsp;Hz 到 988&nbsp;Hz。<b>點一下聽聽看：</b></p>
-  <div class="notes" id="hwNotes"></div><p>這 15 個音是 D 大調五聲音階（Do Re Mi Sol La）的三個八度。五聲音階裡沒有互相衝突的半音，所以隨便孵幾隻，一起唱也不太會難聽。</p>
+  <div class="notes" id="hwNotes"></div><p>這 15 個音是 D 大調五聲音階（Do Re Mi Sol La）的三個八度。五聲音階裡沒有互相衝突的半音，所以隨便孵幾隻，一起唱也不太會難聽。</p><div class="dt"><b>公式</b><br>第幾個音 ＝ 色相 ÷ 24，四捨五入（0～14）<br>頻率 ＝ 440 × 2 的（m － 69）÷ 12 次方，m 是 MIDI 音高編號。最低的 D3 是 50 號＝146.8 Hz，最高的 B5 是 83 號＝987.8 Hz。每高 12 號，頻率剛好兩倍，就是一個八度</div>
   <h4>自己調一隻</h4><div class="demo"><img id="hwImg" alt="現在這個顏色的鴨子"><div><label>色相<input type="range" id="hwH" min="0" max="359" value="50"></label><label>鮮豔度<input type="range" id="hwS" min="0" max="100" value="90"></label><label>深淺<input type="range" id="hwL" min="0" max="100" value="50"></label><div class="out" id="hwOut" aria-live="polite"></div><button class="play" id="hwPlay">▶ 叫一聲</button></div></div>
-  <h4>顏色的每個部分都有工作</h4><div class="sw"><table>${row('色相', '音高。同一個音裡的細微色差，會讓音準偏一點點（最多約 ±26 音分，1 個半音是 100 音分）')}${row('鮮豔度', '越鮮豔越像橡皮鴨，會多一聲高兩個八度的「吱」；越灰越沙啞。快變灰色時，改由深淺決定音高')}${row('深淺', '越暗叫得越長，太暗會低一個八度')}${row('紅和藍', '決定喉嚨的共鳴：紅管低的共鳴（750～1160 Hz），藍管高的共鳴（1900～2790 Hz）')}${row('綠', '顫音的速度')}${row('接近黑色', '變成鵝，低沉的 HONK')}${row('接近白色', '變成小小鴨，約 3000～4100 Hz 的細細啾啾聲')}</table></div>
-  <h4>一聲「呱」的做法</h4>${flow([['鋸齒波', '像聲帶，音高先往上再滑下來'], ['破音', '變得粗粗的'], ['3 個共鳴濾波', '像嘴巴的形狀'], ['音量淡出', '短短一聲就收掉']])}</section>
-  <section><h3>4　鴨子怎麼孵出來</h3>${flow([['按 🥚', '開始孵'], ['選好顏色', '不能停在正中間'], ['拿穩約 0.4 秒', '出現蛋'], ['再穩 2.4 秒', '孵出來']])}<p>中途大幅移動，蛋會滾掉。孵化時聽到的嗡嗡聲，就是這隻鴨子的音（高一個八度），快孵好時會越來越亮，心跳也越來越快。</p>
-  <h4>手抖決定變異</h4><p>只算每秒抖 2 下以上的快速抖動，取整個孵蛋過程的平均。慢慢選顏色不算抖。</p>
+  <h4>顏色的每個部分都有工作</h4><div class="sw"><table>${row('色相', '音高。同一個音裡的細微色差，會讓音準偏一點點（最多約 ±26 音分，1 個半音是 100 音分）')}${row('鮮豔度', '越鮮豔越像橡皮鴨，會多一聲高兩個八度的「吱」；越灰越沙啞。快變灰色時，改由深淺決定音高')}${row('深淺', '越暗叫得越長，長度倍率 0.8～1.7；最亮的色光低於 45% 會低一個八度')}${row('紅和藍', '決定喉嚨的共鳴。低共鳴＝750＋紅×1.6（750～1158 Hz），高共鳴＝1900＋藍×3.5（1900～2793 Hz）')}${row('綠', '顫音的速度＝18＋綠÷6（18～61 Hz）')}${row('接近黑色', '紅綠藍都低於 18% 變成鵝，低沉的 HONK，底下再加一個 70 滑到 48 Hz 的超低音')}${row('接近白色', '變成小小鴨，約 3000～4100 Hz 的細細啾啾聲')}</table></div>
+  <h4>換曲風，鴨子的唱法也會換</h4><p>音高和共鳴還是由顏色決定，只換音色、長短和滑音。所以同一隻鴨子，在每種曲風裡都認得出來。</p><div class="sw"><table>${row('Metal', '破音，加一層低八度的低吼')}${row('Rock／Punk', '粗糙的鋸齒波；Punk 更短，連叫兩聲')}${row('Strings', '像小提琴，慢慢拉出來，每秒 5.5 次的抖音')}${row('Chinese', '像二胡，從低處滑上去，再疊一聲撥弦')}${row('J-Electro', '兩個微微走音的鋸齒波疊在一起，音準拉直')}${row('Funk', '哇哇效果：濾波從 350 掃到 2600 Hz 再回來')}${row('Lo-fi', '悶悶的三角波，音高慢慢飄')}${row('Bossa', '像長笛的柔和正弦波')}${row('Music box', '高兩個八度的清脆鈴聲')}${row('Reggae', '短促，加兩次回音')}${row('8-bit', '方波加快速琶音，像老遊戲機')}</table></div>
+  <h4>一聲「呱」的做法</h4>${flow([['鋸齒波', '像聲帶，泛音很多'], ['破音', '波形壓扁，變得粗粗的'], ['3 個共鳴濾波', '像嘴巴和喉嚨的形狀'], ['音量包絡', '很快變大，再淡出']])}<div class="dt"><b>細節</b>　音高在 0.04 秒內從 85% 衝到 112%，再到 0.2 秒時滑到 70%，這個「往上再掉下來」就是聽起來像「呱」的關鍵。沙啞是用每秒 39～60 次的快速開關做出來的。Metal、Rock、Punk 會再疊一層低八度的低吼，聲音比較厚。這種做法叫<b>減法合成</b>：先做出泛音豐富的波形，再用濾波器雕出嘴型。全部用瀏覽器的 Web Audio 即時計算。</div></section>
+  <section><h3>4　鴨子怎麼孵出來</h3>${flow([['按 🥚', '開始孵'], ['選好顏色', '不能停在正中間'], ['拿穩約 0.4 秒', '出現蛋'], ['再穩 2.4 秒', '孵出來']])}<p>正中間約 4° 以內不會生蛋，避免一拿起來就孵出灰鴨。孵完要等 1.2 秒，也要換個顏色，才會有下一顆。中途大幅移動，蛋會滾掉。孵化時聽到的嗡嗡聲，就是這隻鴨子的音（高一個八度），快孵好時會越來越亮，心跳也越來越快。</p>
+  <h4>手抖決定變異</h4><p>只算約 2 Hz 以上的快速抖動，慢慢選顏色不算。每次看最近 0.6 秒，再取整個孵蛋過程的平均。</p>
   <div class="lv"><div style="background:#dff1fd"><b>Zen</b>2.5°/s 以下<br>普通鴨子</div><div style="background:#d9f5e5"><b>Jittery</b>2.5～6°/s<br>身體一直晃</div><div style="background:#f0e0ff"><b>Glitchy</b>6～18°/s<br>出現閃爍分身</div><div style="background:#ffdfe0"><b>Earthquake</b>18°/s 以上<br>長出第二顆頭</div></div>
-  <p style="margin-top:14px">網頁也會算手每秒抖幾下（3～20 Hz）。測得到的話，這隻鴨子的聲音以後就用同樣的速度抖，等於把孵牠的那隻手留在聲音裡。</p></section>
+  <p style="margin-top:14px">網頁也會算手每秒抖幾下（3～20 Hz）。測得到的話，這隻鴨子的聲音以後就用同樣的速度抖，等於把孵牠的那隻手留在聲音裡。</p><div class="dt"><b>抖動強度</b>　用<b>均方根（RMS）</b>：把三個軸的抖動各自平方、相加、取平均再開根號。平方之後正負不會抵消，所以往哪邊抖都算得到。<br><b>抖動頻率</b>　數 1.6 秒內抖動方向來回換了幾次，兩次算一下，再除以時間。一般人拿東西時，自然的手抖大約是 8～12 Hz。<br><b>寫進聲音</b>　用同樣的頻率讓音高上下晃 22～127 音分，抖得越兇晃得越大。</div></section>
   <section><h3>5　一起唱歌的規律</h3><p>預設每分鐘 100 拍，每 0.3 秒輪到一格，8 格一圈。</p>
-  <h4>🎶 平常：照孵出來的順序輪流叫</h4><div class="bar"><span style="background:#ffd34d">鴨 1</span><span style="background:#ff8f8f">鴨 2</span><span style="background:#8fd6ff">鴨 3</span><span>休息</span><span>休息</span><span>休息</span><span>休息</span><span>休息</span></div><p>3 隻鴨子就唱 3 格、休息 5 格。超過 8 隻，一圈就跟著變長。背景音樂照曲風的和弦走，例如弦樂是 Em → C → G → D。</p>
-  <h4>🎛️ Beat：自己排</h4><div class="bar"><span style="background:#ff8f8f">1</span><span>2</span><span>3</span><span style="background:#8fd6ff">4</span><span style="background:#ff8f8f">5</span><span>6</span><span style="background:#8fd6ff">7</span><span>8</span></div><p>項鍊 8 顆鍵就是 8 格，燈亮代表那格有鴨子，最多疊 8 隻。速度可以調 60～180。</p></section>
+  <h4>🎶 平常：照孵出來的順序輪流叫</h4><div class="bar"><span style="background:#ffd34d">鴨 1</span><span style="background:#ff8f8f">鴨 2</span><span style="background:#8fd6ff">鴨 3</span><span>休息</span><span>休息</span><span>休息</span><span>休息</span><span>休息</span></div><p>3 隻鴨子就唱 3 格、休息 5 格。超過 8 隻，一圈就跟著變長。背景音樂照曲風的和弦走，每小節換一個。</p><div class="sw"><table>${row('Strings', 'Em → C → G → D')}${row('J-Electro', 'C → D → Bm → Em')}${row('Rock', 'E → D → A → E')}${row('Punk', 'E → A → B → A')}</table></div>
+  <h4>🎛️ Beat：自己排</h4><div class="bar"><span style="background:#ff8f8f">1</span><span>2</span><span>3</span><span style="background:#8fd6ff">4</span><span style="background:#ff8f8f">5</span><span>6</span><span style="background:#8fd6ff">7</span><span>8</span></div><p>項鍊 8 顆鍵就是 8 格，燈亮代表那格有鴨子，最多疊 8 隻。</p><div class="dt"><b>時間怎麼算</b>　一格＝60 ÷ 速度 ÷ 2 秒。速度 100 就是 0.3 秒，8 格一圈＝2.4 秒；可調 60～180。<br><b>為什麼不會掉拍</b>　程式每 25 毫秒檢查一次，提前把接下來 0.2 秒的聲音排進音訊時鐘。畫面就算卡一下，節奏還是準的。<br><b>濾波旋鈕</b>　往左是低通（LP），只留低音，像隔著牆聽；往右是高通（HP），只留高音，像小收音機。</div></section>
   <section><h3>6　為什麼每隻都不一樣</h3><p>頭、臉、眼睛、身體、花紋、配件、技能都由色碼算出來，不是抽籤。所以同一個色碼永遠孵出同一種造型，差一點點的顏色就可能完全不同。只有手抖的變異，每次都看當下的手。</p>
-  <div class="sw"><table>${row('Common', '約 55%')}${row('Rare', '約 20%，一定有特別的頭飾')}${row('Epic', '約 20%，巨大鴨，或是一整群小鴨')}${row('Legendary', '約 5%，頭上有光環')}</table></div><p style="margin-top:12px">另外有 9 種技能（例如回音、雷擊、重低音），還有打嗝、約德爾、機器人等怪聲音。</p></section></div>`;
+  <div class="sw"><table>${row('Common', '約 55%')}${row('Rare', '約 20%，一定有特別的頭飾')}${row('Epic', '約 20%，巨大鴨，或是一整群小鴨')}${row('Legendary', '約 5%，頭上有光環')}</table></div><p style="margin-top:12px">另外有 9 種技能（例如回音、雷擊、重低音），還有打嗝、約德爾、機器人等怪聲音。</p><div class="dt"><b>怎麼從色碼算出造型</b>　把紅、綠、藍各乘上一個固定的數再相加，除以選項數取餘數，餘數是幾就選第幾種。每個部位用的乘數不同，所以頭和身體不會綁在一起。<br>例如稀有度＝（紅×13＋綠×29＋藍×41）÷ 20 的餘數：0 是 Legendary，1～4 是 Epic，5～8 是 Rare，其他是 Common。</div><h4>從頭算到尾：一隻鴨子的誕生</h4><div class="sw"><table class="eg"><tr><td>動作</td><td>往右下斜 20°，沒有轉</td></tr><tr><td>色環</td><td>r＝20 ÷ 40＝0.5，色相 45°，鮮豔度 0.5 的 0.55 次方＝68%，深淺 50%</td></tr><tr><td>色碼</td><td>紅 215、綠 171、藍 40＝<b style="background:#D7AB28;border-radius:6px;padding:1px 8px">#D7AB28</b></td></tr><tr><td>音高</td><td>45 ÷ 24 ≈ 1.9，取 2 → F♯3＝185 Hz，再偏高約 20 音分</td></tr><tr><td>嗓音</td><td>共鳴 1094 和 2040 Hz，吱吱 78%，沙啞 15%</td></tr><tr><td>造型</td><td>（215×13＋171×29＋40×41）÷ 20 餘 14 → Common</td></tr><tr><td>手抖</td><td>假設平均 4°/s → Jittery，身體一直晃</td></tr></table></div></section>
+  <section><h3>7　精準度和限制</h3><div class="sw"><table>${row('反應時間', '感測器每 20 毫秒一筆，再加上藍牙傳輸和平滑處理，所以點會稍微慢一點跟上手')}${row('能量到多快的抖', '每秒 50 筆，理論上最快能分辨 25 Hz。人手自然的抖動大約 8～12 Hz，夠用')}${row('傾斜', '有重力當基準，放久了也不會跑掉')}${row('旋轉', '沒有指南針，只靠陀螺儀累加，久了會慢慢偏。按項鍊 7 就能重新校正')}${row('手抖的分級', '2.5、6、18°/s 是設計時訂的體驗門檻，不是醫學標準，也不能用來判斷健康狀況')}${row('顏色', '每個顏色都有明確算式，同一個色碼永遠得到同樣的造型和基本音高')}</table></div></section></div>`;
   document.body.appendChild(hw);
-  const hwBtn = document.createElement('button'); hwBtn.id = 'hwBtn'; hwBtn.textContent = '❔ 怎麼運作？'; $('intro').appendChild(hwBtn);
+  const hwBtn = document.createElement('button'); hwBtn.id = 'hwBtn'; hwBtn.textContent = '❔ How'; $('intro').appendChild(hwBtn);
   const hwGo = i => { const s = hw.querySelectorAll('section')[i]; if (s) s.scrollIntoView({behavior: 'smooth'}); };
   let dA = null, dG, dN, dK;
   function demoQuack(c) {       // 借用遊戲的 voice()，但用自己的音訊，按 Start 時不受影響
@@ -265,9 +269,9 @@
   ['hwH', 'hwS', 'hwL'].forEach(i => { $(i).oninput = demoShow; $(i).onchange = () => demoQuack(dC); }); $('hwPlay').onclick = () => demoQuack(dC);
   const hwShow = on => { hw.hidden = !on; if (on) { hw.scrollTop = 0; demoShow(); $('hwX').focus({preventScroll: true}); } else hwBtn.focus(); };
   hwBtn.onclick = () => hwShow(true); $('hwX').onclick = () => hwShow(false); hw.querySelector('nav').addEventListener('click', e => { if (e.target.dataset.go) hwGo(+e.target.dataset.go); });
-  window.addEventListener('keydown', e => { if (hw.hidden) return; if (e.key === 'Escape') hwShow(false); else if (e.key >= '1' && e.key <= '6') hwGo(e.key - 1); });
+  window.addEventListener('keydown', e => { if (hw.hidden) return; if (e.key === 'Escape') hwShow(false); else if (e.key >= '1' && e.key <= '7') hwGo(e.key - 1); });
   const line5 = line;
-  line = function (s) {         // 介紹頁開著時：項鍊 1～6 跳到那一段、旋鈕捲動、頭頂關閉
+  line = function (s) {         // 介紹頁開著時：項鍊 1～7 跳到那一段、旋鈕捲動、頭頂關閉
     const p = s.trim().split(','); if (hw.hidden || p[0] === 'M') return line5(s);
     if (p[0] === 'S') hwGo(+p[1]); else if (p[0] === 'T' || p[0] === 'N') hw.scrollBy({top: (+p[1] > 0 ? 1 : -1) * 140}); else if (p[1] === 'hatch') hwShow(false);
   };
@@ -289,6 +293,113 @@
     clearTimeout(mouseT); mouse = true; source = 'pointer';
   }, true);
   ['pointerup', 'pointercancel'].forEach(k => window.addEventListener(k, () => { if (mouse) { clearTimeout(mouseT); mouseT = setTimeout(() => mouse = false, 400); } }, true));
+  /* beat 直接操作＋旋鈕加鍵（12/16 03:40）。轉脖子＝換鴨子，大格子就是這隻的 8 拍；按住 L4 再轉旋鈕＝第二功能 */
+  const st6 = document.createElement('style');
+  st6.textContent = `#djNow{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center;background:rgba(255,211,77,.16);border:2px solid #ffd34d;border-radius:18px;padding:8px 12px}#djNow[hidden]{display:none}
+  #djNow .who{text-align:center;font:700 14px/1.1 system-ui,sans-serif}#djNow .who img{display:block;width:84px;height:66px;object-fit:contain}#djNow .big{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  #djNow .big button{height:58px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:800 20px/1 system-ui,sans-serif;cursor:pointer}#djNow .big button.on{background:var(--dc);box-shadow:inset 0 0 0 3px #fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}#djNow .big button.ph{outline:3px solid #ffd34d;outline-offset:1px}
+  #djGrid{gap:4px}#djGrid .cell{height:18px}#djGrid .rthumb{height:22px}#djAdd{flex:none}#djGrid .cell[data-ctln]::after{display:none}#dj{max-height:88vh}#djGrid{max-height:30vh;flex:0 0 auto}.addd.now{box-shadow:inset 0 0 0 3px #ffd34d;opacity:1!important}
+  @media (max-width:600px){#djNow{grid-template-columns:60px 1fr}#djNow .who img{width:56px;height:46px}#djNow .big{gap:3px}#djNow .big button{height:46px;font-size:16px}}`;
+  document.head.appendChild(st6);
+  const now6 = document.createElement('div'); now6.id = 'djNow'; $('djGrid').before(now6);
+  now6.innerHTML = '<div class="who"><img alt=""><span></span></div><div class="big">' + Array.from({length: 8}, (_, i) => `<button aria-label="Beat ${i + 1}">${i + 1}</button>`).join('') + '</div>';
+  const big6 = [...now6.querySelectorAll('.big button')]; big6.forEach((b, i) => b.onclick = () => step(i));
+  function drawNow() {
+    const d = selected(); now6.hidden = !d; document.querySelectorAll('#djAdd .addd').forEach(e => e.classList.toggle('now', !!d && +e.dataset.id === d.id)); if (!d) return;
+    const img = now6.querySelector('img'), r = rowOf(d); if (img.getAttribute('src') !== d.thumb) img.src = d.thumb;
+    now6.querySelector('.who span').textContent = (flock.indexOf(d) + 1) + ' / ' + flock.length; now6.style.setProperty('--dc', d.c.css);
+    big6.forEach((b, i) => b.classList.toggle('on', !!(r && r.cells[i])));
+    const a = document.querySelector('#djAdd .addd.now'); if (a && a.parentNode.scrollWidth > a.parentNode.clientWidth) a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - 80;
+  }
+  const mark6 = mark; mark = function () { mark6(); drawNow(); };
+  function dropRow(d) { const r = rowOf(d); if (!r) return false; SEQ.rows.splice(SEQ.rows.indexOf(r), 1); renderDJ(); return true; }
+  function clearAll() { SEQ.rows.length = 0; renderDJ(); toast('🧹 All clear'); }
+  const step6 = step;
+  step = function (i) { step6(i); const d = selected(), r = rowOf(d); if (r && !r.cells.some(Boolean)) dropRow(d); };       // 拍子全關掉，就從格子裡拿走
+  $('djClear').onclick = clearAll; B.clear = clearAll;
+  $('djBtn').addEventListener('click', () => { if (!selected()) sel = (SEQ.rows[0] && SEQ.rows[0].d) || flock[0] || null; mark(); });
+  setInterval(() => { if (djOpen()) big6.forEach((b, i) => b.classList.toggle('ph', playing && i === lastPh)); }, 40);
+
+  let shift6 = false, knob6 = false, hue6 = 0, light6 = 0, pickAt = -1e9, wipeAt = -1e9, relAt = -1e9, relDuck = null;
+  const motion6 = motion; motion = function (v) { motion6(v); if (light6 && source === 'motion' && !cam) setL(clamp(L + light6, 0.04, 0.96)); };      // 水平儀正常時，尾巴的深淺疊加上去
+  const cal6 = B.cal; B.cal = () => { light6 = 0; cal6(); };
+  function knobHue(up) {        // 按住 L4＋脖子：不用滑鼠也能選顏色，停住就孵
+    if (source !== 'pointer') { CAM.tyaw += up * 0.3; return; }
+    if (!knob6) { knob6 = true; hue6 = Math.hypot(leanT.x, leanT.y) > 0.2 ? Math.atan2(leanT.y, leanT.x) : 0; if (!HATCH_ON) click('hatchBtn'); }
+    hue6 += up * Math.PI / 8; leanT.x = Math.cos(hue6) * 0.85; leanT.y = Math.sin(hue6) * 0.85; pressing = true; toast('🎨 Hold L4 still to hatch');
+  }
+  const line6 = line;
+  line = function (s) {
+    const t = s.trim(), p = t.split(','), w = where(), up = +p[1] > 0 ? 1 : -1, ms = performance.now();
+    if (p[0] === 'M' || w === 'intro' || ($('hw') && !$('hw').hidden)) return line6(s);
+    if (p[1] === 'cam') { shift6 = p[2] === '1'; if (!shift6 && knob6) { knob6 = false; pressing = false; } return line6(s); }
+    if (w === 'home') {
+      if (p[0] === 'T' && !shift6) { if (source === 'motion') light6 = clamp(light6 + up / 30, -0.5, 0.5); else setL(clamp(L + up / 30, 0.04, 0.96)); return toast('🌗 ' + Math.round(L * 100) + '%'); }
+      if (p[0] === 'T' || p[0] === 'TH') return setVolume(volume + up / 30);
+      if (p[0] === 'N') { if (shift6) return knobHue(up); pickAt = ms; return line6(s); }
+      if (t === 'B,off' && selected() && ms - pickAt < 5000) {      // 剛轉過脖子：右眼＝只送走這一隻，要按兩下
+        const d = selected(); if (relDuck === d && ms - relAt < 3000) { relDuck = null; pickAt = -1e9; dropRow(d); sel = null; releaseDuck(d); return mark(); }
+        relDuck = d; relAt = pickAt = ms; return toast('RE again to remove', d.thumb);
+      }
+    }
+    if (w === 'dj') {
+      if (p[0] === 'T' && shift6) { setBPM(BPM + up * 4); return toast('♩ ' + BPM); }
+      if (p[0] === 'NP') { filterFlat(); return toast('Filter off'); }
+      if (t === 'B,off') { const d = selected(); return toast(d && dropRow(d) ? '🧹 This duck' : 'No beats yet', d && d.thumb); }
+      if (t === 'B,page') { if (ms - wipeAt < 2500) { wipeAt = -1e9; return clearAll(); } wipeAt = ms; return toast('🧹 R5 again: clear all'); }
+    }
+    return line6(s);
+  };
+  Object.assign(ROWS, {
+    home: [['Neck', 'pick duck'], ['Tail', 'light / dark'], ['L4 + Neck', 'color, then hatch'], ['L4 + Tail', 'volume'], ['Neck, RE ×2', 'remove duck'], ['L5', 'open duck'], ['R2', 'music'], ['R3', 'random beat']],
+    dj: [['Neck', 'pick duck'], ['1–8', 'put / take'], ['RE', 'clear this duck'], ['R5 ×2', 'clear all'], ['LE', 'hear'], ['Tail', 'filter'], ['L4 + Tail', 'speed'], ['R3 hold', 'drums'], ['R1 / H', 'music']]
+  });
+  renderDJ();
+  /* 鴨子嗓音跟著曲風走（12/16 03:50）：音高、共鳴照樣由顏色決定，只換唱法。Metal 保留原本的破音＋低吼 */
+  // v 整體音量（校準過）、q 原本呱聲的音量、lp/hp/bp 呱聲濾波、low 低八度低吼、len 長度倍率、lay 疊上去的樂器：
+  // [波形, 幾個半音, 長度秒, 音量, 起音秒, 滑音起點倍率, 滑音秒, 顫音 Hz, 顫音幅度, 低通倍率]
+  const SING = {
+    rock: {v: 1.6, q: 0.85, low: 0.3, lay: [['sawtooth', 0, 0.3, 0.1, 0.01, 0.9, 0.05, 6, 0.01, 6]]},
+    punk: {v: 1.6, q: 0.8, low: 0.2, len: 0.55, rep: [[0.12, 0.7]], lay: [['square', 0, 0.12, 0.07, 0.004, 1.1, 0.04, 0, 0, 8]]},
+    strings: {v: 2.8, q: 0.22, lp: 2200, len: 1.2, lay: [['sawtooth', 0, 0.62, 0.17, 0.09, 0.94, 0.12, 5.5, 0.012, 5], ['sawtooth', 12, 0.62, 0.05, 0.12, 0.94, 0.12, 5.8, 0.012, 3]]},
+    chinese: {v: 2.5, q: 0.2, lp: 2600, lay: [['sawtooth', 12, 0.5, 0.13, 0.05, 0.84, 0.16, 6.2, 0.022, 3.2], ['triangle', 0, 0.7, 0.16, 0.003, 1.03, 0.04, 0, 0, 8]]},
+    jelectro: {v: 3, q: 0.25, hp: 500, len: 0.6, flat: true, rep: [[0.15, 0.6]], lay: [['sawtooth', 0.12, 0.2, 0.09, 0.004, 1, 0, 0, 0, 10], ['sawtooth', -0.12, 0.2, 0.09, 0.004, 1, 0, 0, 0, 10], ['square', 12, 0.12, 0.04, 0.004, 1, 0, 0, 0, 8]]},
+    funk: {v: 2.8, q: 0.75, wah: true, len: 0.75, lay: [['sawtooth', -12, 0.14, 0.12, 0.003, 1.06, 0.03, 0, 0, 5]]},
+    lofi: {v: 2.1, q: 0.5, lp: 1100, len: 1.1, lay: [['triangle', 0, 0.6, 0.2, 0.02, 0.98, 0.1, 1.3, 0.012, 3]]},
+    bossa: {v: 2.2, q: 0.22, lp: 1800, lay: [['sine', 12, 0.45, 0.17, 0.05, 0.95, 0.08, 5, 0.01, 9], ['triangle', 0, 0.35, 0.1, 0.02, 0.97, 0.06, 0, 0, 5]]},
+    musicbox: {v: 1.7, q: 0.12, hp: 900, len: 0.6, flat: true, lay: [['sine', 24, 1.1, 0.16, 0.002, 1, 0, 0, 0, 9], ['sine', 43, 0.35, 0.035, 0.002, 1, 0, 0, 0, 9]]},
+    reggae: {v: 2.4, q: 0.6, lp: 1900, rep: [[0.45, 0.4], [0.9, 0.18]], lay: [['square', 0, 0.13, 0.07, 0.005, 1, 0, 0, 0, 4]]},
+    chip: {v: 2.6, q: 0, flat: true, lay: [['square', 12, 0.3, 0.13, 0.002, 1, 0, 0, 0, 30]], arp: true}
+  };
+  function layer(c, L7, m, t, vel, out, g) {
+    const [type, semi, dur, vol, atk, from, glide, vibHz, vibAmt, cut] = L7, f = mtof(m + semi), o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), a = ctx.createGain();
+    o.type = type; o.detune.value = g.flat ? 0 : c.detune; o.frequency.setValueAtTime(f * from, t); o.frequency.linearRampToValueAtTime(f, t + Math.max(0.001, glide));
+    if (g.arp) [0, 0.06, 0.12, 0.18].forEach((d, k) => o.frequency.setValueAtTime(f * [0.8, 1, 1.5, 1][k], t + 0.001 + d));      // 8-bit：琶音取代滑音
+    else o.frequency.setValueAtTime(f, t + glide + 0.002), o.frequency.exponentialRampToValueAtTime(f * (type === 'sine' ? 1 : 0.94), t + dur);       // 尾巴微微往下掉，保留「呱」的感覺
+    if (vibHz) { const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = vibHz; vg.gain.value = f * vibAmt; v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + dur + 0.1); }
+    tremLFO(o, c, t, dur);          // 孵牠的那隻手的抖動，換曲風也留著
+    lp.type = 'lowpass'; lp.frequency.value = Math.min(12000, f * cut); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(vol * vel, t + atk); a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(lp); lp.connect(a); a.connect(out); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function singOnce(c, t, vel, g) {
+    const keep = master, out = ctx.createGain(); out.gain.value = g.v || 1; out.connect(cleanIn); let m = c.midi; if (c.kind === 'duckling') m = 74 + (c.midi % 12); if (c.kind === 'goose') m = 38 + (c.midi % 12);
+    if (g.q) {                       // 顏色算出來的呱聲，先過這個曲風的濾波
+      const b = ctx.createBiquadFilter(); b.type = g.wah ? 'bandpass' : g.hp ? 'highpass' : 'lowpass'; b.frequency.value = g.hp || g.lp || 9000;
+      if (g.wah) { b.Q.value = 2.2; b.frequency.setValueAtTime(350, t); b.frequency.exponentialRampToValueAtTime(2600, t + 0.09); b.frequency.exponentialRampToValueAtTime(500, t + 0.28); }
+      const gate = ctx.createGain(); gate.gain.value = 0; gate.gain.setValueAtTime(0, t + 0.019); gate.gain.linearRampToValueAtTime(1, t + 0.024); b.connect(gate); gate.connect(out);      // 擋掉吱聲開頭 0.02 秒的爆音
+      const cc = Object.assign({}, c, {len: c.len * (g.len || 1)}); if (g.flat) { cc.detune = 0; cc.vib = 6; }
+      try { master = b; _voice(cc, t, vel * g.q * (g.wah ? 1.6 : 1)); if (g.low && c.kind !== 'duckling') _voice(Object.assign({}, cc, {midi: c.midi - 12, squeak: 0, rasp: 1, f1: c.f1 * 0.8}), t, vel * g.low); } finally { master = keep; }
+    }
+    g.lay.forEach(l => layer(c, l, m, t, vel, out, g));
+  }
+  const voiceMetal = voice;
+  voice = function (c, t, vel = 1) {
+    const g = SING[GENRE]; if (!g || !cleanIn || !duckIn) return voiceMetal(c, t, vel);
+    singOnce(c, t, vel, g); (g.rep || []).forEach(([d, v]) => singOnce(c, t + d, vel * v, g));
+    if (c.special === 'giant') singOnce(Object.assign({}, c, {midi: c.midi - 12}), t, vel * 0.6, g);
+    if (c.quirk === 'hiccup') singOnce(Object.assign({}, c, {midi: c.midi + 5, len: c.len * 0.35}), t + 0.11, vel * 0.45, g);
+    if (c.quirk === 'yodel') singOnce(Object.assign({}, c, {midi: c.midi + 12, len: c.len * 0.4}), t + 0.13, vel * 0.5, g);
+  };
 </script>
 
 <script>

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Duuuuuuck!</title>
+<title>&#8203;</title>
 <!--
-  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 04:10，開始畫面和 How 都能用鴨子操作；How 改為正式說明；鴨子嗓音跟著曲風走；beat 直接操作、旋鈕加鍵；How 介紹頁詳細版；按鍵標示可開關；固定 8 拍；水平儀壞掉時可用滑鼠選色；關掉節奏台會回到輪流叫）
+  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 04:30，不顯示作品名稱；離開遊戲、報告大綱；開始畫面和 How 都能用鴨子操作；How 改為正式說明；鴨子嗓音跟著曲風走；beat 直接操作、旋鈕加鍵；How 介紹頁詳細版；按鍵標示可開關；固定 8 拍；水平儀壞掉時可用滑鼠選色；關掉節奏台會回到輪流叫）
   跟 Duck.html、DuckCtl.html 放在同一個資料夾，三個檔都要留著。
   它會載入 DuckCtl.html 再加上選單操作。有問題就改開 DuckCtl.html（舊操作）。
 -->
 </head>
 <body style="font:16px/1.5 system-ui,sans-serif;background:#8cccf5;color:#1a1a22;padding:24px">
-<p id="playLoading">Loading ducks…</p>
+<p id="playLoading">Loading…</p>
 
 <script type="text/plain" id="playCode">
   /* ===== DuckPlay：每個畫面，鴨子上的鍵會換成那個畫面的選項 ===== */
@@ -27,7 +27,8 @@
   };
   const HOME = ['upBtn', 'hatchBtn', 'allBtn', 'playBtn', 'cleanBtn', 'nightBtn', 'photoBtn', 'djBtn'];
   let gp = 0, lastMode = '', tipT = 0;
-  const where = () => !ctx ? 'intro' : sheetDuck ? 'sheet' : !$('genres').hidden ? 'genre' : djOpen() ? 'dj' : 'home';
+  let gone = false;      // 離開遊戲後回到開始畫面
+  const where = () => !ctx || gone ? 'intro' : sheetDuck ? 'sheet' : !$('genres').hidden ? 'genre' : djOpen() ? 'dj' : 'home';
   const gItems = () => [...document.querySelectorAll('#gGrid .gbtn')];
   const gNow = () => bandLevel === 0 ? GENRES.length : GENRES.findIndex(g => g.id === GENRE);
   function back() { const w = where(); if (w === 'sheet') closeSheet(); else if (w === 'genre') $('genres').hidden = true; else if (w === 'dj') B.dj(); }
@@ -165,7 +166,7 @@
   labels = function () {
     const w = where(), want = new Map(), put = (e, t, k) => e && want.set(e, [t, k]);
     if (w !== lastMode) { lastMode = w; if (w === 'genre') gp = Math.floor(gNow() / 8); }
-    if (w === 'intro') { if (rx) { put($('labOn'), 'Left eye', 'up'); put($('labOff'), 'Right eye', 'up'); put($('goBtn'), 'Head', 'up'); put($('hwBtn'), 'Right wing 1', 'up'); } }
+    if (w === 'intro') { if (rx) { put($('labOn'), 'Left eye', 'up'); put($('labOff'), 'Right eye', 'up'); put($('goBtn'), 'Head', 'up'); put($('hwBtn'), 'Right wing 1', 'up'); put($('noteBtn'), 'Necklace 8', 'up'); } }
     else if (showLab) {
       if (w === 'home') { for (const id in SIDE) put($(id), SIDE[id], 'side'); put(labBtn, 'R5', 'up'); }
       if (w === 'genre') gItems().slice(gp * 8, gp * 8 + 8).forEach((b, i) => put(b, i + 1));
@@ -211,7 +212,7 @@
   @media (max-width:720px){#hw{font-size:17px}#hw section{padding:20px 18px}#hw .two,#hw .demo{grid-template-columns:1fr}#hw .demo img{max-width:220px;margin:auto}#hw .lv{grid-template-columns:1fr 1fr}#hw .notes button{font-size:10px}#hw .notes b{padding:1px}#hw th{white-space:normal}}`;
   document.head.appendChild(st5);
   const hw = document.createElement('div'); hw.id = 'hw'; hw.hidden = true; hw.lang = 'zh-Hant'; hw.setAttribute('role', 'dialog'); hw.setAttribute('aria-label', '系統運作原理');
-  const SEC = ['數據', '色環', '聲音', '孵蛋', '節奏', '造型', '精準度'];
+  const SEC = ['數據', '色環', '聲音', '孵蛋', '節奏', '造型', '精準度', '報告大綱'];
   const row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`, flow = a => '<div class="flow">' + a.map(([x, y]) => `<span>${x}${y ? `<small>${y}</small>` : ''}</span>`).join('<i>→</i>') + '</div>';
   hw.innerHTML = `<nav>${SEC.map((s, i) => `<button data-go="${i}">${i + 1} ${s}</button>`).join('')}<button id="hwX">✕ 關閉</button></nav><div class="in">
   <h2>系統運作原理</h2><p class="lead">以動作感測器讀取手部的傾斜、旋轉與震顫，即時轉換為顏色、造型與合成聲音。</p>
@@ -236,7 +237,8 @@
   <h4>節奏模式：自行編排</h4><div class="bar"><span style="background:#ff8f8f">1</span><span>2</span><span>3</span><span style="background:#8fd6ff">4</span><span style="background:#ff8f8f">5</span><span>6</span><span style="background:#8fd6ff">7</span><span>8</span></div><p>控制器的 8 顆項鍊按鍵對應 8 格，燈亮表示該格已啟用，最多可疊加 8 隻鴨子。</p><div class="dt"><b>時間計算</b>　一格＝60 ÷ 速度 ÷ 2 秒。速度 100 就是 0.3 秒，8 格一循環＝2.4 秒；可調 60～180。<br><b>節奏穩定性</b>　程式每 25 毫秒檢查一次，並預先將後續 0.2 秒的聲音排入音訊時鐘，因此短暫的畫面延遲不影響節奏。<br><b>濾波旋鈕</b>　往左是低通（LP），保留低頻；往右是高通（HP），保留高頻。</div></section>
   <section><h3>6　造型生成</h3><p>頭部、臉部、眼睛、身體、花紋、配件與技能皆由色碼計算，並非隨機。相同色碼必定產生相同造型，微小的顏色差異也可能產生不同結果。僅震顫分級取決於當次操作。</p>
   <div class="sw"><table>${row('Common', '約 55%')}${row('Rare', '約 20%，具有頭部配件')}${row('Epic', '約 20%，大型個體或群體')}${row('Legendary', '約 5%，具有光環')}</table></div><p style="margin-top:12px">另有 9 種技能（如回音、重低音）與 7 種特殊發聲方式，同樣由色碼決定。</p><div class="dt"><b>計算方式</b>　將紅、綠、藍各乘以固定係數後相加，除以選項數取餘數，以餘數作為選項編號。各部位使用不同係數，因此彼此獨立。<br>例如稀有度＝（紅×13＋綠×29＋藍×41）÷ 20 的餘數：0 是 Legendary，1～4 是 Epic，5～8 是 Rare，其他是 Common。</div><h4>完整計算範例</h4><div class="sw"><table class="eg"><tr><td>動作</td><td>往右下傾斜 20°，未旋轉</td></tr><tr><td>色環</td><td>r＝20 ÷ 40＝0.5，色相 45°，鮮豔度 0.5 的 0.55 次方＝68%，深淺 50%</td></tr><tr><td>色碼</td><td>紅 215、綠 171、藍 40＝<b style="background:#D7AB28;border-radius:6px;padding:1px 8px">#D7AB28</b></td></tr><tr><td>音高</td><td>45 ÷ 24 ≈ 1.9，取 2 → F♯3＝185 Hz，再偏高約 20 音分</td></tr><tr><td>音色</td><td>共鳴 1094 和 2040 Hz，高音成分 78%，沙啞度 15%</td></tr><tr><td>造型</td><td>（215×13＋171×29＋40×41）÷ 20 餘 14 → Common</td></tr><tr><td>震顫</td><td>假設平均 4°/s → Jittery</td></tr></table></div></section>
-  <section><h3>7　精準度和限制</h3><div class="sw"><table>${row('反應時間', '感測器每 20 毫秒一筆，加上藍牙傳輸與平滑處理，選色點會有些微延遲')}${row('可測震顫頻率', '每秒 50 筆，依取樣定理，理論上限為 25 Hz，足以涵蓋 8～12 Hz 的生理性震顫')}${row('傾斜', '以重力為基準，不會隨時間漂移')}${row('旋轉', '未使用磁力計，僅由陀螺儀累加，長時間使用會產生漂移，可按項鍊 7 重新校正')}${row('震顫分級', '2.5、6、18°/s 為互動設計所訂的門檻，並非醫學標準，不適用於健康評估')}${row('顏色', '對應關係皆有明確算式，相同色碼必定得到相同的造型與基本音高')}</table></div></section></div>`;
+  <section><h3>7　精準度和限制</h3><div class="sw"><table>${row('反應時間', '感測器每 20 毫秒一筆，加上藍牙傳輸與平滑處理，選色點會有些微延遲')}${row('可測震顫頻率', '每秒 50 筆，依取樣定理，理論上限為 25 Hz，足以涵蓋 8～12 Hz 的生理性震顫')}${row('傾斜', '以重力為基準，不會隨時間漂移')}${row('旋轉', '未使用磁力計，僅由陀螺儀累加，長時間使用會產生漂移，可按項鍊 7 重新校正')}${row('震顫分級', '2.5、6、18°/s 為互動設計所訂的門檻，並非醫學標準，不適用於健康評估')}${row('顏色', '對應關係皆有明確算式，相同色碼必定得到相同的造型與基本音高')}</table></div></section>
+  <section><h3>8　報告大綱</h3><div class="sw"><table>${row('1 作品簡介', '以手部動作生成聲音的互動作品。控制器讀取動作，網頁即時計算顏色、造型與聲音。')}${row('2 數據來源', '六軸感測器每秒取樣 50 次，每筆 6 個數值：三軸加速度與三軸轉速，經藍牙傳送至網頁。')}${row('3 動作與顏色', '傾斜方向對應色相，傾斜角度對應鮮豔度，旋轉對應深淺，共約 1677 萬色。')}${row('4 顏色與聲音', '色相對應五聲音階的 15 個音（147～988 Hz），全部即時合成，未使用錄音檔。<br><b>示範：</b>轉動脖子旋鈕，顏色與音高同步改變。')}${row('5 震顫', '將 2 Hz 以上的震顫自選色動作中分離，計算強度與頻率，影響造型並保留在聲音中。')}${row('6 現場操作', '孵化 2～3 隻鴨子，切換曲風，再進入節奏模式編排 8 拍。')}${row('7 限制', '旋轉角度會隨時間漂移，需重新校正；震顫分級為互動設計所訂的門檻，尚未經多人實測。')}</table></div></section></div>`;
   document.body.appendChild(hw);
   const hwBtn = document.createElement('button'); hwBtn.id = 'hwBtn'; hwBtn.textContent = '❔ How'; $('intro').appendChild(hwBtn);
   const hwGo = i => { const s = hw.querySelectorAll('section')[i]; if (s) hw.scrollTop += s.getBoundingClientRect().top - hw.querySelector('nav').offsetHeight - 14; };
@@ -247,11 +249,11 @@
       dN = dA.createBuffer(1, dA.sampleRate, dA.sampleRate); const n = dN.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
       dK = new Float32Array(1024); for (let i = 0; i < 1024; i++) dK[i] = Math.tanh((i / 512 - 1) * 4);
     }
-    dA.resume(); if (ctx) return; const old = [master, noise, distCurve];
+    dA.resume(); const old = [ctx, master, noise, distCurve, duckIn, cleanIn];
     try {
-      ctx = dA; master = dG; noise = dN; distCurve = dK; const t = dA.currentTime + 0.05; voice(c, t, 1);
+      ctx = dA; master = dG; noise = dN; distCurve = dK; duckIn = cleanIn = null; const t = dA.currentTime + 0.05; voice(c, t, 1);
       if (c.kind === 'duck') voice(Object.assign({}, c, {quirk: '', midi: c.midi - 12, squeak: 0, rasp: 1, len: c.len * 1.25, f1: c.f1 * 0.8}), t, 0.5);
-    } finally { ctx = undefined; [master, noise, distCurve] = old; }
+    } finally { [ctx, master, noise, distCurve, duckIn, cleanIn] = old; }
   }
   const NN = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], nName = m => NN[m % 12] + (Math.floor(m / 12) - 1);
   const hslC = (h, s, l) => makeColor(...hslAt(h, s, l).map(v => Math.round(v * 255)));
@@ -267,9 +269,9 @@
     b.onclick = () => demoQuack(Object.assign(hslC(k * 24, 1, 0.5), {kind: 'duck', midi: m, quirk: '', squeak: 0, rasp: 0.15, detune: 0, len: 1})); $('hwNotes').appendChild(b);
   }
   ['hwH', 'hwS', 'hwL'].forEach(i => { $(i).oninput = demoShow; $(i).onchange = () => demoQuack(dC); }); $('hwPlay').onclick = () => demoQuack(dC);
-  const hwShow = on => { hw.hidden = !on; if (on) { hw.scrollTop = 0; demoShow(); $('hwX').focus({preventScroll: true}); } else hwBtn.focus(); };
+  const hwShow = on => { hw.hidden = !on; if (window.__hwMute) __hwMute(on); if (on) { hw.scrollTop = 0; demoShow(); $('hwX').focus({preventScroll: true}); } else hwBtn.focus(); };
   hwBtn.onclick = () => hwShow(true); $('hwX').onclick = () => hwShow(false); hw.querySelector('nav').addEventListener('click', e => { if (e.target.dataset.go) hwGo(+e.target.dataset.go); });
-  window.addEventListener('keydown', e => { if (hw.hidden) return; if (e.key === 'Escape') hwShow(false); else if (e.key >= '1' && e.key <= '7') hwGo(e.key - 1); });
+  window.addEventListener('keydown', e => { if (hw.hidden) return; if (e.key === 'Escape') hwShow(false); else if (e.key >= '1' && e.key <= '8') hwGo(e.key - 1); });
   const line5 = line;
   line = function (s) {         // 介紹頁開著時：項鍊 1～7 跳到那一段、旋鈕捲動、頭頂關閉
     const p = s.trim().split(','); if (hw.hidden || p[0] === 'M') return line5(s);
@@ -394,6 +396,7 @@
   }
   const voiceMetal = voice;
   voice = function (c, t, vel = 1) {
+    if (ctx && duckIn && !cleanIn) setGenre(GENRE);      // 剛進遊戲、還沒換過曲風時也要用對的唱法
     const g = SING[GENRE]; if (!g || !cleanIn || !duckIn) return voiceMetal(c, t, vel);
     singOnce(c, t, vel, g); (g.rep || []).forEach(([d, v]) => singOnce(c, t + d, vel * v, g));
     if (c.special === 'giant') singOnce(Object.assign({}, c, {midi: c.midi - 12}), t, vel * 0.6, g);
@@ -401,7 +404,7 @@
     if (c.quirk === 'yodel') singOnce(Object.assign({}, c, {midi: c.midi + 12, len: c.len * 0.4}), t + 0.13, vel * 0.5, g);
   };
   /* 滑鼠能做的，鴨子也能做（12/16 04:10） */
-  const key8 = document.createElement('p'); key8.id = 'hwKey'; key8.textContent = '控制器：1–7 切換段落｜尾巴 捲動｜脖子 調色相｜L4＋脖子 鮮豔度｜L4＋尾巴 深淺｜左眼 播放｜頭頂 關閉';
+  const key8 = document.createElement('p'); key8.id = 'hwKey'; key8.textContent = '控制器：1–8 切換段落｜尾巴 捲動｜脖子 調色相｜L4＋脖子 鮮豔度｜L4＋尾巴 深淺｜左眼 播放｜頭頂 關閉';
   key8.style.cssText = 'background:rgba(255,255,255,.7);border-radius:14px;padding:8px 14px;font-size:16px;margin-bottom:18px;max-width:none'; { const a = document.querySelector('#hw .lead'); if (a) a.after(key8); }
   let play8 = 0;
   function slide8(id, d, wrap) {       // 介紹頁的示範滑桿：旋鈕調整，停下來就發聲
@@ -435,6 +438,43 @@
     return line8(s);
   };
   ROWS.home.push(['R5', 'labels on / off'], ['R5 hold', 'tilt +90°'], ['L4 + LE / RE', 'turn view']);
+  /* 離開遊戲、報告大綱捷徑（12/16 04:20） */
+  const st9 = document.createElement('style');
+  st9.textContent = `#noteBtn{position:absolute;right:18px;top:92px;border:0;border-radius:99px;padding:13px 20px;background:#fff;color:#1d1c22;font:inherit;font-size:18px;font-weight:600;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.14)}
+  #exitAsk{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(20,24,40,.6)}#exitAsk[hidden]{display:none}
+  #exitAsk div{background:#fff;color:#1d1c22;border-radius:28px;padding:28px;text-align:center;font-size:26px;font-weight:600;text-shadow:none}#exitAsk p{display:flex;gap:12px;margin-top:20px}
+  #exitAsk button{border:0;border-radius:99px;padding:14px 24px;font:inherit;font-size:18px;background:#e9edf3;color:#1d1c22;cursor:pointer}#exitAsk #exitYes{background:#1d1c22;color:#fff}#exitAsk button:focus-visible{outline:3px solid #ffd34d}`;
+  document.head.appendChild(st9);
+  const noteBtn = document.createElement('button'); noteBtn.id = 'noteBtn'; noteBtn.textContent = '📄 Notes'; $('intro').appendChild(noteBtn);
+  const openHow = i => { $('hwBtn').click(); if (i != null) setTimeout(() => line5to(i), 60); }, line5to = i => { const b = document.querySelector(`#hw nav [data-go="${i}"]`); if (b) b.click(); };
+  noteBtn.onclick = () => openHow(7);
+  window.__hwMute = on => { if (ctx && window.__out) __out.gain.setTargetAtTime(on ? 0 : 0.92 * volume, ctx.currentTime, 0.05); };      // 遊戲中打開說明：先靜音
+  const ask9 = document.createElement('div'); ask9.id = 'exitAsk'; ask9.hidden = true; ask9.setAttribute('role', 'alertdialog'); ask9.setAttribute('aria-label', 'Exit game?');
+  ask9.innerHTML = '<div>Exit game?<p><button id="exitYes">Exit · Head</button><button id="exitNo">Stay · any key</button></p></div>'; document.body.appendChild(ask9);
+  const exitBtn = document.createElement('button'); exitBtn.id = 'exitBtn'; exitBtn.textContent = '⏻'; exitBtn.setAttribute('aria-label', 'Exit game'); box.prepend(exitBtn);
+  setInterval(() => { exitBtn.hidden = where() === 'intro'; }, 200);
+  exitBtn.onclick = () => { ask9.hidden = false; $('exitNo').focus(); }; $('exitNo').onclick = () => { ask9.hidden = true; }; $('exitYes').onclick = exitGame;
+  function exitGame() {          // 回到開始畫面：鴨子清空、音樂停，藍牙保持連線
+    ask9.hidden = true; if (sheetDuck) closeSheet(); $('genres').hidden = true; if (djOpen()) click('djClose'); freeMode(); SEQ.rows.length = 0; renderDJ();
+    flock.slice().forEach(d => { if (d.bub) d.bub.remove(); d.stage = false; d.leaving = null; }); flock.length = 0; sel = null; refreshStage(); renderCards(); mark();
+    if (HATCH_ON) click('hatchBtn'); if (NIGHT_T) click('nightBtn'); egg = null; pressing = false; knob6 = shift6 = false; light6 = 0; setL(0.5); leanT.x = leanT.y = 0; cam = null;
+    gone = true; $('intro').style.display = '';
+  }
+  $('goBtn').addEventListener('click', e => {      // 離開後再按 Start：沿用原本的聲音，不重新建立
+    if (!gone) return; e.stopImmediatePropagation(); gone = false; $('intro').style.display = 'none'; ctx.resume(); setVolume(Math.max(volume, 0.8)); startChime(); B.cal();
+  }, true);
+  const line9 = line;
+  line = function (s) {
+    const t = s.trim(), w = where(), how = !$('hw').hidden; if (t[0] === 'M') return line9(s);
+    if (!ask9.hidden) { if (t === 'B,hatch') return exitGame(); if (t[0] === 'S' || t[0] === 'B') ask9.hidden = true; return; }
+    if (!how && w === 'intro' && t === 'S,7') return noteBtn.click();
+    if (!how && w !== 'intro' && t === 'B,cal') return exitBtn.click();        // 長按頭頂
+    if (!how && w === 'home' && t === 'B,mode') return openHow();              // 長按右翅 1
+    return line9(s);
+  };
+  ROWS.home.push(['R1 hold', 'How'], ['H hold', 'exit game']); ROWS.dj.push(['H hold', 'exit game']);
+  /* 不顯示作品名稱（12/16 04:30）：左上角、開始畫面、分頁標題都留白 */
+  const st10 = document.createElement('style'); st10.textContent = '#appTitle{visibility:hidden}#intro .icard h2{display:none}'; document.head.appendChild(st10); document.title = '\u200B';
 </script>
 
 <script>

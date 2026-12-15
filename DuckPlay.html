@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>&#8203;</title>
 <!--
-  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 04:30，不顯示作品名稱；離開遊戲、報告大綱；開始畫面和 How 都能用鴨子操作；How 改為正式說明；鴨子嗓音跟著曲風走；beat 直接操作、旋鈕加鍵；How 介紹頁詳細版；按鍵標示可開關；固定 8 拍；水平儀壞掉時可用滑鼠選色；關掉節奏台會回到輪流叫）
+  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 04:40，連按頭頂 3 下離開；不顯示作品名稱；離開遊戲、報告大綱；開始畫面和 How 都能用鴨子操作；How 改為正式說明；鴨子嗓音跟著曲風走；beat 直接操作、旋鈕加鍵；How 介紹頁詳細版；按鍵標示可開關；固定 8 拍；水平儀壞掉時可用滑鼠選色；關掉節奏台會回到輪流叫）
   跟 Duck.html、DuckCtl.html 放在同一個資料夾，三個檔都要留著。
   它會載入 DuckCtl.html 再加上選單操作。有問題就改開 DuckCtl.html（舊操作）。
 -->
@@ -475,6 +475,19 @@
   ROWS.home.push(['R1 hold', 'How'], ['H hold', 'exit game']); ROWS.dj.push(['H hold', 'exit game']);
   /* 不顯示作品名稱（12/16 04:30）：左上角、開始畫面、分頁標題都留白 */
   const st10 = document.createElement('style'); st10.textContent = '#appTitle{visibility:hidden}#intro .icard h2{display:none}'; document.head.appendChild(st10); document.title = '\u200B';
+  /* 連按頭頂 3 下也能離開（12/16 04:40），長按接觸不穩時用 */
+  let heads = [], askAt = 0;
+  const line11 = line;
+  line = function (s) {
+    const t = s.trim(), now = performance.now(), asking = !ask9.hidden;
+    if (asking && now - askAt < 600 && t[0] !== 'M') return;          // 剛跳出來的 0.6 秒不收按鍵，避免多按一下就離開
+    if (!asking && t === 'B,hatch' && where() !== 'intro' && $('hw').hidden) {
+      heads = heads.filter(x => now - x < 2000); heads.push(now);
+      if (heads.length >= 3) { heads = []; askAt = now; return exitBtn.click(); }
+    }
+    line11(s); if (!asking && !ask9.hidden) askAt = now;
+  };
+  ROWS.home.find(r => r[1] === 'exit game')[0] = ROWS.dj.find(r => r[1] === 'exit game')[0] = 'H ×3';
 </script>
 
 <script>

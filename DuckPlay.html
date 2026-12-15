@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Duuuuuuck!</title>
 <!--
-  DuckPlay.html：鴨子控制器「選單版」（2026-12-16）
+  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 02:30，水平儀壞掉時可用滑鼠選色）
   跟 Duck.html、DuckCtl.html 放在同一個資料夾，三個檔都要留著。
   它會載入 DuckCtl.html 再加上選單操作。有問題就改開 DuckCtl.html（舊操作）。
 -->
@@ -112,6 +112,23 @@
       else { tries++; toast('3D is off. Quit and reopen Chrome'); }
     }
   }, 1500);
+  /* 水平儀保險：只傳 0、卡住或沒資料時，自動改成滑鼠選色；恢復後自動接回。在太陽上按住滑鼠時，滑鼠優先 */
+  let badN = 0, goodN = 0, sameN = 0, lastM = '', lastGood = 0, tiltOff = false, mouse = false, mouseT = 0;
+  const motionOld = motion;
+  function tiltDead() { if (tiltOff) return; tiltOff = true; goodN = 0; if (source === 'motion') source = 'pointer'; toast('Tilt off · drag the sun'); }
+  motion = function (v) {
+    if (v.length !== 6 || !v.every(Number.isFinite)) return;
+    const key = v.join(); sameN = key === lastM ? sameN + 1 : 0; lastM = key;
+    if (Math.hypot(v[0], v[1], v[2]) < 200 || sameN > 75) { goodN = 0; if (++badN >= 10) tiltDead(); return; }
+    badN = 0; goodN++; if (tiltOff) { if (goodN < 25) return; tiltOff = false; M3 = null; acc = null; nIn = 0; toast('🎯 Tilt is back'); }
+    lastGood = performance.now(); if (!mouse) motionOld(v);
+  };
+  setInterval(() => { if (rx && source === 'motion' && performance.now() - lastGood > 1500) tiltDead(); }, 300);
+  window.addEventListener('pointerdown', e => {
+    if (!rx || source !== 'motion' || !(e.target === disc || ($('sky').contains(e.target) && onSun(e, 14)))) return;
+    clearTimeout(mouseT); mouse = true; source = 'pointer';
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(k => window.addEventListener(k, () => { if (mouse) { clearTimeout(mouseT); mouseT = setTimeout(() => mouse = false, 400); } }, true));
 </script>
 
 <script>

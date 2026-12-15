@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Duuuuuuck!</title>
 <!--
-  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 02:30，水平儀壞掉時可用滑鼠選色）
+  DuckPlay.html：鴨子控制器「選單版」（2026-12-16 03:30，怎麼運作介紹頁；按鍵標示可開關；固定 8 拍；水平儀壞掉時可用滑鼠選色；關掉節奏台會回到輪流叫）
   跟 Duck.html、DuckCtl.html 放在同一個資料夾，三個檔都要留著。
   它會載入 DuckCtl.html 再加上選單操作。有問題就改開 DuckCtl.html（舊操作）。
 -->
@@ -20,9 +20,9 @@
   document.head.appendChild(st2);
   const tip = document.createElement('div'); tip.id = 'ctlTip'; document.body.appendChild(tip);
   const TIPS = {
-    home: '1–8 buttons · neck: duck, L5: open · tail: volume',
+    home: '1–8 buttons · neck: duck, L5: open · R2: normal sound · tail: volume',
     genre: '1–8 pick · R5 more · neck: next style · tail: music volume · head: back',
-    dj: '1–8 steps · R5 page · neck: duck, L5: add · left eye: hear · right eye: remove · tail: filter · head: back',
+    dj: '1–8 steps · R1 or head: back to music · neck: duck, L5: add · left eye: hear · right eye: remove · tail: filter',
     sheet: '1 hear · 2 stage · 3 release · 4 squeeze · 5 / 6 other duck · tail: scroll · head: back'
   };
   const HOME = ['upBtn', 'hatchBtn', 'allBtn', 'playBtn', 'cleanBtn', 'nightBtn', 'photoBtn', 'djBtn'];
@@ -30,7 +30,7 @@
   const where = () => !ctx ? 'intro' : sheetDuck ? 'sheet' : !$('genres').hidden ? 'genre' : djOpen() ? 'dj' : 'home';
   const gItems = () => [...document.querySelectorAll('#gGrid .gbtn')];
   const gNow = () => bandLevel === 0 ? GENRES.length : GENRES.findIndex(g => g.id === GENRE);
-  function back() { const w = where(); if (w === 'sheet') closeSheet(); else if (w === 'genre') $('genres').hidden = true; else if (w === 'dj') click('djClose'); }
+  function back() { const w = where(); if (w === 'sheet') closeSheet(); else if (w === 'genre') $('genres').hidden = true; else if (w === 'dj') B.dj(); }
   function gPick(i) { const b = gItems()[i]; if (!b) return; b.click(); gp = Math.floor(i / 8); toast(b.textContent); }
   function otherDuck(d) { if (!flock.length) return; const i = flock.indexOf(sheetDuck); sel = flock[(i + d + flock.length) % flock.length]; openSheet(sel); mark(); audition(sel); }
   function homeKey(i) {
@@ -82,14 +82,14 @@
       if (w === 'genre') gItems().slice(gp * 8, gp * 8 + 8).forEach((b, i) => put(b, i + 1));
       if (w === 'sheet') ['sHear', 'sStage', 'sRelease', 'portrait'].forEach((id, i) => put($(id), i + 1));
       if (w === 'dj') {
-        [['djPlay', 'R2'], ['djRand', 'R3'], ['djClear', 'R4'], ['djClose', 'R1'], ['djFlat', 'L5']].forEach(([id, t]) => put($(id), t));
+        [['djPlay', 'R2'], ['djRand', 'R3'], ['djClear', 'R4'], ['musicBtn', 'R1'], ['djFlat', 'L5']].forEach(([id, t]) => put($(id), t));
         document.querySelectorAll('#djGrid .row.ctlSel .cell.ctlPage').forEach((c, i) => put(c, i + 1));
       }
     }
     document.querySelectorAll('[data-ctln]').forEach(e => { if (!want.has(e)) e.removeAttribute('data-ctln'); });
     want.forEach((t, e) => { if (e.dataset.ctln !== String(t)) e.dataset.ctln = t; });
   }
-  setInterval(labels, 120);
+  setInterval(() => labels(), 120);
   const pumpOld = pump;
   pump = function () {          // 8 顆燈：跟著目前的畫面亮
     const w = where();
@@ -112,6 +112,166 @@
       else { tries++; toast('3D is off. Quit and reopen Chrome'); }
     }
   }, 1500);
+  /* 一般模式保險：關掉節奏台＝回到鴨子輪流叫＋背景音樂，暫停和濾波也一起還原 */
+  function freeMode() { setMode('free'); if (!playing) click('djPlay'); filterFlat(); setBand(bandLevel); }
+  function rescue() {           // 🎶 一鍵恢復正常聲音
+    if (bandLevel < 0.2) setBand(0.3); freeMode(); setVolume(Math.max(volume, 0.8));
+    if (flock.length && !ducks.some(d => !d.leaving)) click('upBtn');
+    toast('🎶 Music');
+  }
+  setBand(0.3);
+  $('djClose').addEventListener('click', freeMode);
+  B.play = () => { if (!djOpen()) return rescue(); click('djPlay'); toast(playing ? '▶' : '⏸'); };      // 右翅 2：節奏台裡＝播放／暫停，平常＝恢復正常聲音
+  const freeBtn = document.createElement('button'); freeBtn.textContent = '🎶 Music'; freeBtn.id = 'freeBtn'; freeBtn.style.background = '#b3261e'; freeBtn.hidden = true;
+  freeBtn.onclick = rescue; box.prepend(freeBtn);
+  setInterval(() => { freeBtn.hidden = !ctx || djOpen() || (MODE === 'free' && playing); }, 200);
+  /* 固定 8 拍：一顆鍵、一顆燈＝一拍。回背景音樂：右翅 1、摸頭，或畫面上的 🎶 Music */
+  SEQ.cols = 8; page = 0; $('djCols').style.display = 'none'; $('djMode').style.display = 'none'; B.len = B.page = () => {};
+  const toMusic = () => { if (djOpen()) click('djClose'); rescue(); };
+  B.dj = () => djOpen() ? toMusic() : click('djBtn');
+  B.mode = B.dj;
+  const musicBtn = document.createElement('button'); musicBtn.id = 'musicBtn'; musicBtn.className = 'djMode'; musicBtn.textContent = '🎶 Music'; musicBtn.style.cssText = 'margin-right:auto;background:#ffd34d;position:relative';
+  musicBtn.onclick = toMusic; $('djMode').after(musicBtn);
+  renderDJ();
+  /* 按鍵標示：開始畫面選 Labels／No labels，玩的時候按 🏷️ 隨時切換 */
+  let showLab = true;
+  const st4 = document.createElement('style');
+  st4.textContent = `[data-ctln][data-side]::after{left:auto;right:calc(100% + 7px);top:50%;transform:translateY(-50%);white-space:nowrap;height:22px;line-height:22px;padding:0 9px;border-radius:11px;font-size:12px}
+  [data-ctln][data-up]::after{left:50%;top:-13px;transform:translateX(-50%);white-space:nowrap;padding:0 7px}
+  #labPanel{position:fixed;z-index:61;left:12px;bottom:92px;display:grid;grid-template-columns:auto auto;gap:5px 16px;background:rgba(20,24,40,.86);color:#fff;border-radius:14px;padding:10px 14px;font:600 13px/1.35 system-ui,sans-serif;pointer-events:none;max-width:min(92vw,560px);text-shadow:none}
+  #labPanel .key{grid-column:1/-1;font-size:11px;opacity:.75}#labPanel[hidden]{display:none}#labPanel b{color:#ffd34d;font-weight:800;margin-right:6px}
+  #dj #labPanel{position:static;max-width:none;background:none;padding:8px 2px 0;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+  #labPanel.slim{grid-template-columns:auto;width:170px}
+  #labPick{display:flex;gap:10px;justify-content:center;margin:18px 0 16px}
+  #labPick button{border:3px solid transparent;border-radius:99px;padding:10px 18px;background:#e9edf3;color:#1a1a22;font:700 16px/1 system-ui,sans-serif;cursor:pointer}
+  #labPick button[aria-checked=true]{background:#fff;border-color:#1a1d2b}#labPick button:focus-visible{outline:3px solid #ffd34d}
+  #labBtn[aria-pressed=false]{opacity:.55}
+`;
+  document.head.appendChild(st4);
+  const panel = document.createElement('div'); panel.id = 'labPanel'; panel.hidden = true; document.body.appendChild(panel);
+  const pickBox = document.createElement('div'); pickBox.id = 'labPick'; pickBox.setAttribute('role', 'radiogroup'); pickBox.setAttribute('aria-label', 'Button labels');
+  pickBox.innerHTML = '<button id="labOn" role="radio">🏷️ Labels</button><button id="labOff" role="radio">No labels</button>'; $('goBtn').before(pickBox);
+  const labBtn = document.createElement('button'); labBtn.id = 'labBtn'; labBtn.textContent = '🏷️'; labBtn.setAttribute('aria-label', 'Show button labels'); box.prepend(labBtn);
+  function setLab(on) { showLab = on; document.body.classList.toggle('lab', on); $('labOn').setAttribute('aria-checked', on); $('labOff').setAttribute('aria-checked', !on); labBtn.setAttribute('aria-pressed', on); labels(); }
+  const ROWS = {
+    home: [['Neck', 'pick duck'], ['L5', 'open duck'], ['Tail', 'volume'], ['L4 hold', 'view'], ['R2', 'music'], ['R3', 'random beat']],
+    genre: [['1–8', 'pick'], ['R5', 'more'], ['Neck', 'next'], ['Tail', 'music volume'], ['H', 'close']],
+    dj: [['1–8', 'beats'], ['Neck', 'pick duck'], ['L5', 'add'], ['LE', 'hear'], ['RE', 'remove'], ['Tail', 'filter'], ['R3 hold', 'drums'], ['R4 hold', 'clear'], ['H', 'music']],
+    sheet: [['1', 'hear'], ['2', 'stage'], ['3 ×2', 'release'], ['4', 'squeeze'], ['5 / 6', 'other duck'], ['Tail', 'scroll'], ['H', 'close']]
+  };
+  const SIDE = {upBtn: '1 · LE', hatchBtn: '2 · H', allBtn: '3 · RE', playBtn: '4', cleanBtn: '5 ×2', nightBtn: '6 · L1', photoBtn: '7', djBtn: '8 · R1', feverBtn: 'L3'};
+  const KEYNOTE = '<span class="key">1–8 necklace · L left wing · R right wing · LE / RE eyes · H head</span>';
+  let panelFor = '';
+  labels = function () {
+    const w = where(), want = new Map(), put = (e, t, k) => e && want.set(e, [t, k]);
+    if (w !== lastMode) { lastMode = w; if (w === 'genre') gp = Math.floor(gNow() / 8); }
+    if (w === 'intro') { if (rx) { put($('labOn'), 'Left eye', 'up'); put($('labOff'), 'Right eye', 'up'); } }
+    else if (showLab) {
+      if (w === 'home') for (const id in SIDE) put($(id), SIDE[id], 'side');
+      if (w === 'genre') gItems().slice(gp * 8, gp * 8 + 8).forEach((b, i) => put(b, i + 1));
+      if (w === 'sheet') ['sHear', 'sStage', 'sRelease'].forEach((id, i) => put($(id), i + 1));
+      if (w === 'dj') {
+        [['musicBtn', 'R1'], ['djPlay', 'R2'], ['djRand', 'R3'], ['djClear', 'R4'], ['djFlat', 'L5']].forEach(([id, t]) => put($(id), t));
+        document.querySelectorAll('#djGrid .row.ctlSel .cell.ctlPage').forEach((c, i) => put(c, i + 1));
+      }
+    }
+    document.querySelectorAll('[data-ctln]').forEach(e => { if (!want.has(e)) { e.removeAttribute('data-ctln'); e.removeAttribute('data-side'); e.removeAttribute('data-up'); } });
+    want.forEach(([t, k], e) => { if (e.dataset.ctln !== String(t)) e.dataset.ctln = t; if (k && !(k in e.dataset)) e.dataset[k] = ''; });
+    const now = showLab && ROWS[w] ? w : '';
+    if (now !== panelFor) { panelFor = now; panel.hidden = !now; panel.classList.toggle('slim', now === 'sheet'); if (now) { (now === 'dj' ? $('dj') : document.body).appendChild(panel); panel.innerHTML = KEYNOTE + ROWS[now].map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join(''); } }
+  };
+  $('labOn').onclick = () => setLab(true); $('labOff').onclick = () => setLab(false); labBtn.onclick = () => { setLab(!showLab); toast(showLab ? '🏷️ Labels on' : '🏷️ Labels off'); };
+  const line4 = line;
+  line = function (s) {         // 開始畫面：左眼＝有標示、右眼＝沒標示，其他鍵＝Start
+    const q = s.trim(); if (where() === 'intro' && (q === 'B,on' || q === 'B,off')) return setLab(q === 'B,on');
+    return line4(s);
+  };
+  setLab(true);
+  /* 介紹頁：開始畫面右上角「怎麼運作？」。示範區用遊戲本身的 makeColor、voice、portraitURL */
+  try {
+  const ft5 = document.createElement('link'); ft5.rel = 'stylesheet'; ft5.href = 'https://fonts.googleapis.com/css2?family=Huninn&display=swap'; document.head.appendChild(ft5);
+  const st5 = document.createElement('style');
+  st5.textContent = `#hwBtn{position:absolute;right:18px;top:18px;border:0;border-radius:99px;padding:13px 20px;background:#fff;color:#1d1c22;font:inherit;font-size:18px;font-weight:600;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.14)}
+  #hw{position:fixed;inset:0;z-index:70;overflow-y:auto;background:linear-gradient(#5fb8f2,#d8efff 80%,#fff3df) fixed;color:#1d1c22;font-size:19px;line-height:1.65;text-shadow:none}#hw[hidden]{display:none}
+  #hw button:focus-visible,#hwBtn:focus-visible,#hw input:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+  #hw nav{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;background:rgba(95,184,242,.94)}
+  #hw nav button{border:0;border-radius:99px;padding:9px 16px;background:#fff;color:#1d1c22;font:inherit;font-size:16px;line-height:1.2;cursor:pointer}#hw nav #hwX{margin-left:auto;background:#1d1c22;color:#fff}
+  #hw .in{max-width:1000px;margin:0 auto;padding:20px 16px 60px}#hw h2{font-size:clamp(30px,5vw,46px);line-height:1.2;font-weight:600;text-wrap:balance}#hw .lead{font-size:23px;margin:8px 0 22px;max-width:34em}
+  #hw section{background:#fff;border-radius:28px;padding:26px 28px;margin-bottom:22px;box-shadow:0 8px 0 rgba(0,0,0,.1);scroll-margin-top:78px}#hw h3{font-size:28px;font-weight:600;line-height:1.3;margin-bottom:6px}#hw h4{font-size:20px;font-weight:600;margin:22px 0 6px}#hw p{max-width:44em}
+  #hw table{width:100%;border-collapse:collapse;margin-top:10px}#hw td,#hw th{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-top:1px solid #e3e8ee}#hw th{font-weight:600;white-space:nowrap}#hw .sw{overflow-x:auto}
+  #hw .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}#hw .flow span{background:#e8f4fd;border-radius:16px;padding:9px 14px;line-height:1.35}#hw .flow small{display:block;font-size:15px;color:#4a4950}#hw .flow i{font-style:normal;color:#2c7fb8}
+  #hw .two{display:grid;grid-template-columns:230px 1fr;gap:26px;align-items:center}#hw .wheel{width:210px;height:210px;border-radius:50%;background:radial-gradient(#808080,rgba(128,128,128,0) 62%),conic-gradient(from 90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red);box-shadow:0 0 0 8px #fff3c4}
+  #hw .notes{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;align-items:end;height:170px;margin:12px 0 4px}#hw .notes button{border:0;border-radius:10px 10px 4px 4px;font:inherit;font-size:14px;line-height:1.2;color:#1d1c22;cursor:pointer;padding:0 0 6px;display:flex;align-items:flex-end;justify-content:center;min-width:0}#hw .notes button:active{transform:scaleY(.94);transform-origin:bottom}#hw .notes b{background:#fff;border-radius:6px;padding:2px 4px;font-weight:600}
+  #hw .demo{display:grid;grid-template-columns:250px 1fr;gap:24px;align-items:center;background:#f3f8fc;border-radius:22px;padding:18px;margin-top:12px}#hw .demo img{width:100%;display:block}#hw .demo label{display:grid;grid-template-columns:4.2em 1fr;align-items:center;gap:10px;margin:4px 0}#hw .demo input{width:100%;accent-color:#1d1c22}
+  #hw .out{margin:10px 0;min-height:6.6em}#hw .out b{font-weight:600}#hw .play{border:0;border-radius:99px;padding:12px 24px;background:#1d1c22;color:#fff;font:inherit;cursor:pointer}
+  #hw .lv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}#hw .lv div{border-radius:16px;padding:12px 14px;line-height:1.45}#hw .lv b{display:block;font-size:21px;font-weight:600}
+  #hw .bar{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:10px 0}#hw .bar span{border-radius:10px;height:46px;background:#e9edf3;display:flex;align-items:center;justify-content:center;font-weight:600}
+  @media (max-width:720px){#hw{font-size:17px}#hw section{padding:20px 18px}#hw .two,#hw .demo{grid-template-columns:1fr}#hw .demo img{max-width:220px;margin:auto}#hw .lv{grid-template-columns:1fr 1fr}#hw .notes button{font-size:10px}#hw .notes b{padding:1px}#hw th{white-space:normal}}`;
+  document.head.appendChild(st5);
+  const hw = document.createElement('div'); hw.id = 'hw'; hw.hidden = true; hw.lang = 'zh-Hant'; hw.setAttribute('role', 'dialog'); hw.setAttribute('aria-label', '怎麼運作？');
+  const SEC = ['數據', '色環', '聲音', '孵蛋', '節奏', '造型'];
+  const row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`, flow = a => '<div class="flow">' + a.map(([x, y]) => `<span>${x}${y ? `<small>${y}</small>` : ''}</span>`).join('<i>→</i>') + '</div>';
+  hw.innerHTML = `<nav>${SEC.map((s, i) => `<button data-go="${i}">${i + 1} ${s}</button>`).join('')}<button id="hwX">✕ 關閉</button></nav><div class="in">
+  <h2>這隻鴨子怎麼運作？</h2><p class="lead">拿鴨子的姿勢決定顏色，顏色決定叫聲，手抖決定牠有多怪。</p>
+  <section><h3>1　數據從哪裡來</h3><p>鴨子肚子裡有一顆水平儀（MPU6050），每秒傳 50 筆資料，每筆 6 個數字。</p>
+  ${flow([['手的動作', '傾斜、轉動、發抖'], ['水平儀', '加速度計＋陀螺儀'], ['ESP32', '鴨子裡的小電腦'], ['藍牙', ''], ['網頁', '算出顏色和聲音']])}
+  <div class="sw"><table>${row('加速度計', '量重力往哪邊拉，知道鴨子往哪裡斜、斜幾度')}${row('陀螺儀', '量每秒轉幾度（°/s），知道轉了多少、手有多抖')}${row('按鍵和旋鈕', '21 顆按鍵、2 個旋鈕：換曲風、排節奏、選鴨子、調音量')}${row('沒有鴨子時', '手機用內建的感測器；電腦用滑鼠在太陽上拖曳，晃滑鼠就當作手抖')}</table></div></section>
+  <section><h3>2　動作怎麼變成顏色</h3><div class="two"><div class="wheel" role="img" aria-label="色環：角度是色相，離中心越遠越鮮豔"></div><div><p>左上角的太陽就是色環。把它想成一個盤子，上面有一顆珠子，鴨子往哪邊斜，珠子就往哪邊滾。</p>
+  <div class="sw"><table>${row('往哪邊斜', '色相：紅、黃、綠、藍、紫（0～360°）')}${row('斜多少', '鮮豔度：正中間是灰色，斜 40° 到最鮮豔的邊緣')}${row('像方向盤一樣轉', '深淺：順時針變淺、逆時針變深，約 70° 到底')}</table></div></div></div>
+  <h4>為什麼不會亂跳</h4><p>慢的移動算「選顏色」，快的抖動會被濾掉，另外拿去算手抖。所以手在抖，也選得到想要的顏色。紅、綠、藍各有 256 階，總共約 1677 萬色。</p></section>
+  <section><h3>3　顏色怎麼變成聲音</h3><p>沒有用任何錄音檔，每一聲都是網頁當場算出來的。色相每轉 24° 換一個音，總共 15 個音，從 147&nbsp;Hz 到 988&nbsp;Hz。<b>點一下聽聽看：</b></p>
+  <div class="notes" id="hwNotes"></div><p>這 15 個音是 D 大調五聲音階（Do Re Mi Sol La）的三個八度。五聲音階裡沒有互相衝突的半音，所以隨便孵幾隻，一起唱也不太會難聽。</p>
+  <h4>自己調一隻</h4><div class="demo"><img id="hwImg" alt="現在這個顏色的鴨子"><div><label>色相<input type="range" id="hwH" min="0" max="359" value="50"></label><label>鮮豔度<input type="range" id="hwS" min="0" max="100" value="90"></label><label>深淺<input type="range" id="hwL" min="0" max="100" value="50"></label><div class="out" id="hwOut" aria-live="polite"></div><button class="play" id="hwPlay">▶ 叫一聲</button></div></div>
+  <h4>顏色的每個部分都有工作</h4><div class="sw"><table>${row('色相', '音高。同一個音裡的細微色差，會讓音準偏一點點（最多約 ±26 音分，1 個半音是 100 音分）')}${row('鮮豔度', '越鮮豔越像橡皮鴨，會多一聲高兩個八度的「吱」；越灰越沙啞。快變灰色時，改由深淺決定音高')}${row('深淺', '越暗叫得越長，太暗會低一個八度')}${row('紅和藍', '決定喉嚨的共鳴：紅管低的共鳴（750～1160 Hz），藍管高的共鳴（1900～2790 Hz）')}${row('綠', '顫音的速度')}${row('接近黑色', '變成鵝，低沉的 HONK')}${row('接近白色', '變成小小鴨，約 3000～4100 Hz 的細細啾啾聲')}</table></div>
+  <h4>一聲「呱」的做法</h4>${flow([['鋸齒波', '像聲帶，音高先往上再滑下來'], ['破音', '變得粗粗的'], ['3 個共鳴濾波', '像嘴巴的形狀'], ['音量淡出', '短短一聲就收掉']])}</section>
+  <section><h3>4　鴨子怎麼孵出來</h3>${flow([['按 🥚', '開始孵'], ['選好顏色', '不能停在正中間'], ['拿穩約 0.4 秒', '出現蛋'], ['再穩 2.4 秒', '孵出來']])}<p>中途大幅移動，蛋會滾掉。孵化時聽到的嗡嗡聲，就是這隻鴨子的音（高一個八度），快孵好時會越來越亮，心跳也越來越快。</p>
+  <h4>手抖決定變異</h4><p>只算每秒抖 2 下以上的快速抖動，取整個孵蛋過程的平均。慢慢選顏色不算抖。</p>
+  <div class="lv"><div style="background:#dff1fd"><b>Zen</b>2.5°/s 以下<br>普通鴨子</div><div style="background:#d9f5e5"><b>Jittery</b>2.5～6°/s<br>身體一直晃</div><div style="background:#f0e0ff"><b>Glitchy</b>6～18°/s<br>出現閃爍分身</div><div style="background:#ffdfe0"><b>Earthquake</b>18°/s 以上<br>長出第二顆頭</div></div>
+  <p style="margin-top:14px">網頁也會算手每秒抖幾下（3～20 Hz）。測得到的話，這隻鴨子的聲音以後就用同樣的速度抖，等於把孵牠的那隻手留在聲音裡。</p></section>
+  <section><h3>5　一起唱歌的規律</h3><p>預設每分鐘 100 拍，每 0.3 秒輪到一格，8 格一圈。</p>
+  <h4>🎶 平常：照孵出來的順序輪流叫</h4><div class="bar"><span style="background:#ffd34d">鴨 1</span><span style="background:#ff8f8f">鴨 2</span><span style="background:#8fd6ff">鴨 3</span><span>休息</span><span>休息</span><span>休息</span><span>休息</span><span>休息</span></div><p>3 隻鴨子就唱 3 格、休息 5 格。超過 8 隻，一圈就跟著變長。背景音樂照曲風的和弦走，例如弦樂是 Em → C → G → D。</p>
+  <h4>🎛️ Beat：自己排</h4><div class="bar"><span style="background:#ff8f8f">1</span><span>2</span><span>3</span><span style="background:#8fd6ff">4</span><span style="background:#ff8f8f">5</span><span>6</span><span style="background:#8fd6ff">7</span><span>8</span></div><p>項鍊 8 顆鍵就是 8 格，燈亮代表那格有鴨子，最多疊 8 隻。速度可以調 60～180。</p></section>
+  <section><h3>6　為什麼每隻都不一樣</h3><p>頭、臉、眼睛、身體、花紋、配件、技能都由色碼算出來，不是抽籤。所以同一個色碼永遠孵出同一種造型，差一點點的顏色就可能完全不同。只有手抖的變異，每次都看當下的手。</p>
+  <div class="sw"><table>${row('Common', '約 55%')}${row('Rare', '約 20%，一定有特別的頭飾')}${row('Epic', '約 20%，巨大鴨，或是一整群小鴨')}${row('Legendary', '約 5%，頭上有光環')}</table></div><p style="margin-top:12px">另外有 9 種技能（例如回音、雷擊、重低音），還有打嗝、約德爾、機器人等怪聲音。</p></section></div>`;
+  document.body.appendChild(hw);
+  const hwBtn = document.createElement('button'); hwBtn.id = 'hwBtn'; hwBtn.textContent = '❔ 怎麼運作？'; $('intro').appendChild(hwBtn);
+  const hwGo = i => { const s = hw.querySelectorAll('section')[i]; if (s) s.scrollIntoView({behavior: 'smooth'}); };
+  let dA = null, dG, dN, dK;
+  function demoQuack(c) {       // 借用遊戲的 voice()，但用自己的音訊，按 Start 時不受影響
+    if (!dA) {
+      dA = new (window.AudioContext || window.webkitAudioContext)(); dG = dA.createGain(); dG.gain.value = 0.7; const cp = dA.createDynamicsCompressor(); dG.connect(cp); cp.connect(dA.destination);
+      dN = dA.createBuffer(1, dA.sampleRate, dA.sampleRate); const n = dN.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+      dK = new Float32Array(1024); for (let i = 0; i < 1024; i++) dK[i] = Math.tanh((i / 512 - 1) * 4);
+    }
+    dA.resume(); if (ctx) return; const old = [master, noise, distCurve];
+    try {
+      ctx = dA; master = dG; noise = dN; distCurve = dK; const t = dA.currentTime + 0.05; voice(c, t, 1);
+      if (c.kind === 'duck') voice(Object.assign({}, c, {quirk: '', midi: c.midi - 12, squeak: 0, rasp: 1, len: c.len * 1.25, f1: c.f1 * 0.8}), t, 0.5);
+    } finally { ctx = undefined; [master, noise, distCurve] = old; }
+  }
+  const NN = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], nName = m => NN[m % 12] + (Math.floor(m / 12) - 1);
+  const hslC = (h, s, l) => makeColor(...hslAt(h, s, l).map(v => Math.round(v * 255)));
+  const QK = {opera: '歌劇：尾音拉長', chipmunk: '花栗鼠：高一個八度', baritone: '男中音：低一個八度', hiccup: '叫完會打嗝', yodel: '約德爾：忽高忽低', kazoo: '像卡祖笛', robot: '像機器人'};
+  let dC = null;
+  function demoShow() {
+    const c = dC = hslC(+$('hwH').value, $('hwS').value / 100, $('hwL').value / 100);
+    if (portR.gl) $('hwImg').src = portraitURL(c);
+    $('hwOut').innerHTML = `<b>${c.hex}</b>　${c.kind === 'goose' ? '鵝' : c.kind === 'duckling' ? '小小鴨' : '鴨子'}<br>` + (c.kind === 'goose' ? `音高：約 ${Math.round(95 + c.r * 0.6)} Hz` : c.kind === 'duckling' ? `音高：約 ${Math.round(3200 + c.hsv.h / 360 * 900)} Hz` : `音高：<b>${nName(c.midi)}</b>（${Math.round(mtof(c.midi))} Hz）<br>吱吱 ${Math.round(c.squeak * 100)}%　沙啞 ${Math.round(c.rasp * 100)}%`) + (c.kind === 'duck' && c.quirk ? `<br>怪聲音：${QK[c.quirk]}` : '');
+  }
+  for (let k = 0; k < 15; k++) {
+    const m = 50 + 12 * Math.floor(k / 5) + SCALE[k % 5], b = document.createElement('button'); b.style.cssText = `background:hsl(${k * 24} 90% 62%);height:${40 + k * 4.2}%`; b.innerHTML = `<b>${nName(m)}</b>`; b.setAttribute('aria-label', `${nName(m)}，${Math.round(mtof(m))} Hz`);
+    b.onclick = () => demoQuack(Object.assign(hslC(k * 24, 1, 0.5), {kind: 'duck', midi: m, quirk: '', squeak: 0, rasp: 0.15, detune: 0, len: 1})); $('hwNotes').appendChild(b);
+  }
+  ['hwH', 'hwS', 'hwL'].forEach(i => { $(i).oninput = demoShow; $(i).onchange = () => demoQuack(dC); }); $('hwPlay').onclick = () => demoQuack(dC);
+  const hwShow = on => { hw.hidden = !on; if (on) { hw.scrollTop = 0; demoShow(); $('hwX').focus({preventScroll: true}); } else hwBtn.focus(); };
+  hwBtn.onclick = () => hwShow(true); $('hwX').onclick = () => hwShow(false); hw.querySelector('nav').addEventListener('click', e => { if (e.target.dataset.go) hwGo(+e.target.dataset.go); });
+  window.addEventListener('keydown', e => { if (hw.hidden) return; if (e.key === 'Escape') hwShow(false); else if (e.key >= '1' && e.key <= '6') hwGo(e.key - 1); });
+  const line5 = line;
+  line = function (s) {         // 介紹頁開著時：項鍊 1～6 跳到那一段、旋鈕捲動、頭頂關閉
+    const p = s.trim().split(','); if (hw.hidden || p[0] === 'M') return line5(s);
+    if (p[0] === 'S') hwGo(+p[1]); else if (p[0] === 'T' || p[0] === 'N') hw.scrollBy({top: (+p[1] > 0 ? 1 : -1) * 140}); else if (p[1] === 'hatch') hwShow(false);
+  };
+  } catch (e) { console.error('介紹頁', e); }
   /* 水平儀保險：只傳 0、卡住或沒資料時，自動改成滑鼠選色；恢復後自動接回。在太陽上按住滑鼠時，滑鼠優先 */
   let badN = 0, goodN = 0, sameN = 0, lastM = '', lastGood = 0, tiltOff = false, mouse = false, mouseT = 0;
   const motionOld = motion;

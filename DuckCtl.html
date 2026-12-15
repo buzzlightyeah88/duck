@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duuuuuuck!</title>
+<!--
+  DuckCtl.html：Duuuuuuck! 鴨子控制器版（2026-12-15）
+  跟 Duck.html 放在 GitHub 同一個資料夾。這個檔會讀取旁邊的 Duck.html，再加上藍牙控制器。
+  原本的 Duck.html 完全不用改，手機照舊開 Duck.html。
+  要用電腦的 Chrome 開（iPhone／Safari 沒有網頁藍牙）。
+-->
+</head>
+<body style="font:16px/1.5 system-ui,sans-serif;background:#8cccf5;color:#1a1a22;padding:24px">
+<p id="ctlLoading">Loading ducks…</p>
+
+<script type="text/plain" id="ctlCode">
+(() => {
+  const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e', RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e', TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+  const D2R = Math.PI / 180;
+
+  /* ---------- 畫面：右上角連線按鈕、提示、目前選到的鴨子 ---------- */
+  const css = document.createElement('style');
+  css.textContent = `
+  #ctlBox{position:fixed;z-index:60;right:14px;bottom:14px;display:flex;gap:6px;align-items:center;font:700 15px/1 system-ui,sans-serif}
+  #ctlBox button{border:0;border-radius:99px;padding:11px 15px;background:#1a1d2b;color:#fff;font:inherit;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+  #ctlBox button:focus-visible{outline:3px solid #ffd34d}
+  #ctlBox.on #ctlBtn{background:#14804a}
+  #ctlBox:not(.on) #ctlRot{display:none}
+  #ctlToast{position:fixed;z-index:61;left:50%;top:22px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(20,24,40,.88);color:#fff;border-radius:99px;padding:9px 18px;font:700 17px/1.2 system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
+  #ctlToast.show{opacity:1}
+  #ctlToast img{width:44px;height:44px;object-fit:contain}
+  .djGrid .row.ctlSel{background:rgba(255,211,77,.22);border-radius:10px;box-shadow:0 0 0 2px #ffd34d}
+  .djGrid .row.ctlSel .cell.ctlPage{box-shadow:inset 0 0 0 2px #ffd34d}
+  body.ctl .dj{padding-bottom:64px}`;
+  document.head.appendChild(css);
+  const box = document.createElement('div'); box.id = 'ctlBox';
+  box.innerHTML = '<button id="ctlRot" aria-label="Rotate tilt direction by 90 degrees">↻ 90°</button><button id="ctlBtn">🎮 Connect</button>';
+  document.body.appendChild(box);
+  const toastEl = document.createElement('div'); toastEl.id = 'ctlToast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl);
+  let toastT = 0;
+  function toast(text, img) {
+    toastEl.textContent = ''; if (img) { const i = new Image(); i.src = img; i.alt = ''; toastEl.appendChild(i); }
+    toastEl.appendChild(document.createTextNode(text)); toastEl.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 1600);
+  }
+  const click = id => $(id).click();
+  const djOpen = () => !$('dj').hidden;
+
+  /* ---------- 選鴨子、項鍊 8 格 ---------- */
+  let sel = null, page = 0, volume = 1;
+  const pages = () => Math.max(1, SEQ.cols / 8);
+  const rowOf = d => SEQ.rows.find(r => r.d === d) || null;
+  function selected() { if (sel && !flock.includes(sel)) sel = null; return sel; }
+  function mark() {
+    if (page >= pages()) page = 0;
+    const rows = document.querySelectorAll('#djGrid .row'), s = selected();
+    rows.forEach((el, i) => {
+      el.classList.toggle('ctlSel', !!SEQ.rows[i] && SEQ.rows[i].d === s);
+      el.querySelectorAll('.cell').forEach((c, k) => c.classList.toggle('ctlPage', Math.floor(k / 8) === page));
+    });
+  }
+  const _renderDJ = renderDJ;
+  renderDJ = function (...a) { _renderDJ(...a); mark(); };
+
+  let auT = 0;
+  function pick(step) {
+    if (!flock.length) return toast('🥚 Hatch a duck first');
+    const s = selected(), i = s ? flock.indexOf(s) : (step > 0 ? -1 : 0);
+    sel = flock[(i + step + flock.length) % flock.length];
+    toast((flock.indexOf(sel) + 1) + ' / ' + flock.length, sel.thumb); mark();
+    clearTimeout(auT); auT = setTimeout(() => { const d = selected(); if (d) audition(d); }, 130);
+  }
+  function addRow(d) {
+    if (rowOf(d)) return rowOf(d);
+    if (SEQ.rows.length >= SEQ_MAX) { toast('Grid is full (8 ducks)'); return null; }
+    seqAdd(d); return rowOf(d);
+  }
+  function confirmPick() {
+    if (!selected()) pick(1);
+    const d = selected(); if (!d) return;
+    if (djOpen()) { if (addRow(d)) { mark(); toast('In the beat', d.thumb); } }
+    else { if (d.stage && !d.leaving) leaveStage(d); else { d.leaving = null; enterStage(d); } setTimeout(renderCards, 60); }
+  }
+  function step(i) {
+    if (!(i >= 0 && i < 8)) return;
+    let d = selected();
+    if (!d) { d = sel = (SEQ.rows[0] && SEQ.rows[0].d) || flock[flock.length - 1] || null; }
+    if (!d) return toast('🥚 Hatch a duck first');
+    if (!djOpen()) click('djBtn');
+    const r = addRow(d); if (!r) return;
+    const k = page * 8 + i; r.cells[k] = !r.cells[k]; renderDJ();
+    if (r.cells[k] && ctx) voice(d.c, ctx.currentTime, 0.6);
+  }
+  function setVolume(v) {
+    volume = clamp(v, 0, 1);
+    if (ctx && window.__out) __out.gain.setTargetAtTime(0.92 * volume, ctx.currentTime, 0.04);
+    toast('🔊 ' + Math.round(volume * 100) + '%');
+  }
+
+  /* ---------- 按鍵指令 ---------- */
+  const B = {
+    night: () => click('nightBtn'),
+    sweep: () => { if (!flock.length) return; cleanArmed = performance.now(); click('cleanBtn'); sel = null; },
+    party: () => { if (ducks.length < 3) toast('🔥 needs 3 ducks'); else startFever(); },
+    flt0: () => { filterFlat(); toast('Filter off'); },
+    dj: () => click(djOpen() ? 'djClose' : 'djBtn'),
+    mode: () => { click('djMode'); toast(MODE === 'beat' ? '🎛️ Beat' : '🎶 Free'); },
+    play: () => { click('djPlay'); toast(playing ? '▶' : '⏸'); },
+    rand: () => { if (!flock.length) return toast('🥚 Hatch a duck first'); if (!djOpen()) click('djBtn'); click('djRand'); if (!rowOf(selected())) { sel = SEQ.rows[0] ? SEQ.rows[0].d : null; mark(); } },
+    drum: () => { click('djBand'); toast(BEAT_BAND ? '🥁 On' : '🥁 Off'); },
+    clear: () => { click('djClear'); toast('🧹'); },
+    page: () => { page = (page + 1) % pages(); mark(); toast('Steps ' + (page * 8 + 1) + '–' + (page * 8 + 8)); },
+    len: () => { click('djCols'); mark(); toast(SEQ.cols + ' steps'); },
+    hatch: () => click('hatchBtn'),
+    cal: () => { calibrate(); toast('🎯'); },
+    on: () => click('upBtn'),
+    off: () => click('allBtn'),
+  };
+
+  /* ---------- 陀螺儀：加速度＋陀螺儀融合，餵進原本手機用的變數 ---------- */
+  let rot = 0; try { rot = (+localStorage.getItem('ctlRot') || 0) & 3; } catch (e) {}
+  let M3 = null, Rm = null, acc = null, gMean = [0, 0, 0], gVar = 99, bias = [0, 0, 0], nIn = 0, lastIn = 0, dtAvg = 0.02, cam = null;
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => { const m = Math.hypot(...a) || 1; return a.map(v => v / m); };
+  const I3 = () => [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  function calibrate() {          // 現在的姿勢＝正中間。哪一面朝上不用管，看重力就知道
+    if (!acc) return;
+    const u = norm(acc), x = Math.abs(u[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+    let f = norm(x.map((v, i) => v - dot(x, u) * u[i]));
+    for (let k = 0; k < rot; k++) f = cross(u, f);
+    M3 = [cross(f, u), f, u]; Rm = I3(); Rcur = R0 = I3();
+    pose.x = pose.y = pose.tw = 0; twS = 0; steer = 0; neutral = {b: 0, g: 0, a: 0}; setL(L_MID);
+  }
+  function spin(R, w, dt) {       // R ← R·exp(ω dt)
+    const a = Math.hypot(...w) * dt; if (a < 1e-9) return R;
+    const [x, y, z] = norm(w), c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+    const E = [[c + x * x * t, x * y * t - z * s, x * z * t + y * s], [y * x * t + z * s, c + y * y * t, y * z * t - x * s], [z * x * t - y * s, z * y * t + x * s, c + z * z * t]];
+    const Q = R.map(r => [0, 1, 2].map(j => r[0] * E[0][j] + r[1] * E[1][j] + r[2] * E[2][j]));
+    const r2 = norm(Q[2]); let r0 = Q[0]; const d = dot(r0, r2); r0 = norm(r0.map((v, i) => v - d * r2[i]));      // 重新正交化
+    return [r0, cross(r2, r0), r2];
+  }
+  function motion(v) {
+    if (v.length !== 6 || !v.every(Number.isFinite)) return;
+    const a = [v[0] / 1000, v[1] / 1000, v[2] / 1000], gr = [v[3] / 10, v[4] / 10, v[5] / 10], now = performance.now() / 1000;
+    if (lastIn && now - lastIn < 0.5) dtAvg += (clamp(now - lastIn, 0, 0.15) - dtAvg) * 0.03;      // 藍牙會一包一包到，用平均間隔才準
+    lastIn = now; nIn++;
+    acc = acc ? acc.map((p, i) => p + (a[i] - p) * 0.15) : a;
+    // 靜止時自動扣掉陀螺儀偏差
+    const k = nIn < 40 ? 0.1 : 0.03; let e2 = 0;
+    for (let i = 0; i < 3; i++) { const d = gr[i] - gMean[i]; e2 += d * d; gMean[i] += d * k; } gVar += (e2 - gVar) * k;
+    if (gVar < 0.8 && Math.hypot(...gMean) < 15) bias = bias.map((b, i) => b + (gMean[i] - b) * 0.04);
+    if (!ctx) return;
+    if (source !== 'motion') { source = 'motion'; if (!neutral) neutral = {b: 0, g: 0, a: 0}; }
+    if (!M3) { if (nIn < 15) return; if (gVar < 4) bias = gMean.slice(); calibrate(); }
+    const gc = gr.map((g, i) => g - bias[i]), w = M3.map(r => dot(r, gc)), ad = M3.map(r => dot(r, a)), am = Math.hypot(...ad);
+    const wr = w.map(x => x * D2R);
+    if (am > 0.8 && am < 1.2) { const e = cross(ad.map(x => x / am), Rm[2]); for (let i = 0; i < 3; i++) wr[i] += e[i] * 1.5; }
+    Rm = spin(Rm, wr, dtAvg);
+    motionSeen++; oriRaw = {b: 0, g: 0, a: 0}; Rcur = Rm;
+    const Q = relM(R0, Rcur), D = 180 / Math.PI;
+    const px = -Math.asin(clamp(Q[2][0], -1, 1)) * D, py = Math.asin(clamp(Q[2][1], -1, 1)) * D, tw = 2 * Math.atan2(Q[1][0] - Q[0][1], 1 + Q[0][0] + Q[1][1] + Q[2][2]) * D;
+    if (cam) {                    // 按住 📷：傾斜變成轉視角，選色的點先停住
+      if (cam.x == null) Object.assign(cam, {x: px, y: py, yaw: CAM.tyaw, p: CAM.tp});
+      CAM.tyaw = cam.yaw + (px - cam.x) * 0.05; CAM.tp = clamp(cam.p - (py - cam.y) * 0.03, -1.25, 1.48);
+    } else {
+      pose.x = px; pose.y = py; pose.tw = tw; twS += (tw - twS) * 0.08;
+      const q = Math.abs(twS) < 3 ? 0 : twS - Math.sign(twS) * 3; setL(clamp(L_MID - q / L_DEG * 0.5, 0.04, 0.96));
+    }
+    // 手抖：跟手機版同一套計算（上下軸＝alpha、左右軸＝beta、前後軸＝gamma）
+    const kH = 1 - Math.exp(-dtAvg / 0.08); if (!hp.ok) { hp.b = w[0]; hp.g = w[1]; hp.a = w[2]; hp.ok = true; }
+    hp.b += (w[0] - hp.b) * kH; hp.g += (w[1] - hp.g) * kH; hp.a += (w[2] - hp.a) * kH;
+    rr.push({t: now, a: w[2], b: w[0], g: w[1], hb: w[0] - hp.b, hg: w[1] - hp.g, ha: w[2] - hp.a}); while (rr.length && rr[0].t < now - 1.6) rr.shift();
+  }
+
+  /* ---------- 收到一行 ---------- */
+  function line(s) {
+    s = s.trim(); if (!s) return;
+    const p = s.split(',');
+    if (p[0] === 'M') return motion(p.slice(1).map(Number));
+    if (!ctx) { if (s === 'B,hatch') click('goBtn'); return; }      // 還在開始畫面：摸頭＝Start
+    if (p[0] === 'S') step(+p[1]);
+    else if (p[0] === 'N') pick(+p[1] > 0 ? 1 : -1);
+    else if (p[0] === 'NP') confirmPick();
+    else if (p[0] === 'TH') { setBPM(BPM + 2 * (+p[1] > 0 ? 1 : -1)); toast('♩ ' + BPM); }
+    else if (p[0] === 'T') setVolume(volume + (+p[1] > 0 ? 1 : -1) / 30);
+    else if (p[0] === 'B' && p[1] === 'cam') cam = p[2] === '1' ? {} : null;
+    else if (p[0] === 'B' && Object.hasOwn(B, p[1])) B[p[1]]();
+  }
+  let buf = ''; const dec = new TextDecoder();
+  function feed(text) {
+    buf += text; let i;
+    while ((i = buf.indexOf('\n')) >= 0) { const s = buf.slice(0, i); buf = buf.slice(i + 1); try { line(s); } catch (e) { console.error('duck', s, e); } }
+    if (buf.length > 500) buf = '';
+  }
+
+  /* ---------- 傳回鴨子：8 顆燈、播放頭 ---------- */
+  let dev = null, rx = null, sending = false, wantL = '', sentL = '', wantP = null, sweepUntil = 0;
+  async function pump() {
+    if (sending || !rx) return; sending = true;
+    try {
+      while (rx && (wantL !== sentL || wantP !== null)) {
+        let m; if (wantP !== null) { m = wantP; wantP = null; } else { m = wantL; sentL = wantL; }
+        const b = new TextEncoder().encode(m + '\n');
+        if (rx.writeValueWithoutResponse) await rx.writeValueWithoutResponse(b); else await rx.writeValue(b);
+        window.__duckCtl.sent.push(m); if (window.__duckCtl.sent.length > 40) window.__duckCtl.sent.shift();
+      }
+    } catch (e) { sentL = ''; } finally { sending = false; }
+  }
+  let lastPh = -1;
+  setInterval(() => {
+    const now = performance.now(), r = rowOf(selected());
+    if (now < sweepUntil) { const k = 7 - Math.floor((sweepUntil - now) / 150); wantL = 'L,' + Array.from({length: 8}, (_, i) => i === k ? 1 : 0).join(','); }
+    else wantL = 'L,' + Array.from({length: 8}, (_, i) => r && r.cells[page * 8 + i] ? 1 : 0).join(',');
+    let ph = -1;
+    if (ctx && MODE === 'beat' && playing) { let c = -1; for (const m of SEQ.marks) if (m.t <= ctx.currentTime && m.t > ctx.currentTime - 1.1) c = m.col; if (c >= 0 && Math.floor(c / 8) === page) ph = c % 8; }
+    if (ph !== lastPh) { lastPh = ph; wantP = 'P,' + ph; }
+    pump();
+  }, 30);
+
+  /* ---------- 藍牙連線 ---------- */
+  const btn = $('ctlBtn'), state = (t, on) => { btn.textContent = t; box.classList.toggle('on', !!on); document.body.classList.toggle('ctl', !!on); };
+  let connecting = false;
+  async function attach() {
+    const srv = await dev.gatt.connect(), svc = await srv.getPrimaryService(NUS);
+    const tx = await svc.getCharacteristic(TX), r = await svc.getCharacteristic(RX);
+    tx.addEventListener('characteristicvaluechanged', e => feed(dec.decode(e.target.value)));
+    await tx.startNotifications();
+    buf = ''; nIn = 0; lastIn = 0; M3 = null; acc = null; cam = null; hp.ok = false; gVar = 99; sentL = ''; rx = r;
+    sweepUntil = performance.now() + 1200; state('🎮 Connected', true); toast('🦆 Connected');
+  }
+  async function lost() {
+    rx = null; cam = null; if (source === 'motion') source = 'pointer'; if (connecting) return;
+    connecting = true; state('🎮 Reconnecting…', false);
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 1000));
+      try { await attach(); connecting = false; return; } catch (e) {}
+    }
+    connecting = false; state('🎮 Connect', false);
+  }
+  btn.onclick = async () => {
+    if (rx || connecting) return;
+    if (!navigator.bluetooth) return toast('Open in Chrome on a computer');
+    connecting = true;
+    try {
+      const d = await navigator.bluetooth.requestDevice({filters: [{name: 'DuckCtl'}, {services: [NUS]}], optionalServices: [NUS]});
+      if (d !== dev) { dev = d; dev.addEventListener('gattserverdisconnected', lost); }
+      state('🎮 Connecting…', false); await attach();
+    } catch (e) { console.error(e); state('🎮 Connect', false); if (e.name !== 'NotFoundError') toast('Failed. Try again'); }
+    connecting = false;
+  };
+  $('ctlRot').onclick = () => { rot = (rot + 1) & 3; try { localStorage.setItem('ctlRot', rot); } catch (e) {} calibrate(); toast('Tilt ' + rot * 90 + '°'); };
+  window.__duckCtl = {feed, sent: [], get state() { return {sel: sel && sel.id, page, volume, rot, dtAvg, nIn, bias, wantL, lastPh, source, pose: {...pose}, L, cam: !!cam}; }, fake(w) { rx = {writeValueWithoutResponse: async b => w(new TextDecoder().decode(b))}; }};
+})();
+</script>
+
+<script>
+(async () => {
+  const code = document.getElementById('ctlCode').textContent;
+  try {
+    const r = await fetch('Duck.html', {cache: 'no-store'}); if (!r.ok) throw new Error(r.status);
+    const html = await r.text(), k = html.lastIndexOf('</body>'); if (k < 0) throw new Error('no body');
+    const out = html.slice(0, k) + '<script>' + code + '<\/script>\n' + html.slice(k);
+    document.open(); document.write(out); document.close();
+  } catch (e) {
+    document.getElementById('ctlLoading').textContent = 'Cannot load Duck.html (' + e.message + '). 請確認 DuckCtl.html 跟 Duck.html 在 GitHub 的同一個資料夾，而且是用網址打開，不是直接點兩下檔案。';
+  }
+})();
+</script>
+</body>
+</html>
